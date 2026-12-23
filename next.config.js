@@ -10,6 +10,11 @@ const supabaseHost = (() => {
   }
 })();
 
+// Cloudflare host for imported music, deployed from media/.
+const mediaUrl =
+  process.env.NEXT_PUBLIC_MEDIA_URL ||
+  "https://music-library.chroma-color-game.workers.dev";
+
 const isDev = process.env.NODE_ENV === "development";
 
 const securityHeaders = [
@@ -43,10 +48,12 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  env: { NEXT_PUBLIC_MEDIA_URL: mediaUrl },
   poweredByHeader: false,
   images: {
     remotePatterns: [
       { protocol: "https", hostname: supabaseHost },
+      { protocol: "https", hostname: new URL(mediaUrl).hostname },
       { protocol: "https", hostname: "vitals.vercel-insights.com" },
       // OAuth avatars (Google / GitHub) are rendered via next/image.
       { protocol: "https", hostname: "lh3.googleusercontent.com" },

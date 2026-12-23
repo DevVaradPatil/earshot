@@ -15,14 +15,12 @@ import { HiSpeakerWave, HiSpeakerXMark } from "react-icons/hi2";
 import { usePlaybackClock } from "@/hooks/useAudio";
 import usePlayer from "@/hooks/usePlayer";
 import { seekBy } from "@/hooks/usePlayerShortcuts";
+import { formatTime } from "@/libs/helpers";
 
 const FOCUS =
   "rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
 const ICON_BUTTON = `flex h-11 w-11 items-center justify-center transition ${FOCUS}`;
 const IDLE = "text-content-muted hover:text-white";
-
-const formatTime = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export const PlayPauseButton: React.FC<{ large?: boolean }> = ({ large }) => {
   const isPlaying = usePlayer((state) => state.isPlaying);

@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import getSongsByTitle from "@/actions/getSongsByTitle";
 
+import getSongPage, { songPageSchema, type SongPage } from "@/actions/getSongPage";
+import searchCatalog from "@/actions/searchCatalog";
+
+/** Further pages for the Explore list, or a search when `title` is given. */
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const title = searchParams.get("title");
-
-  if (!title) {
-    return NextResponse.json({ error: "Invalid title" }, { status: 400 });
+  const { title, ...params } = Object.fromEntries(req.nextUrl.searchParams);
+  if (title) {
+    const { songs } = await searchCatalog(title);
+    return NextResponse.json<SongPage>({ songs, hasMore: false });
   }
-
-  try {
-    const songs = await getSongsByTitle(title);
-    return NextResponse.json(songs, { status: 200 });
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch songs" }, { status: 500 });
-  }
+  return NextResponse.json(await getSongPage(songPageSchema.parse(params)));
 }

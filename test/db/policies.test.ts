@@ -163,4 +163,33 @@ describe("database access rules", () => {
     await as(BOB, broadcast, topic);
     await expect(as(BOB, broadcast, "room:OTHER1")).rejects.toThrow(DENIED);
   });
+
+  it("gives every new song an artist, and only one per name", async () => {
+    const add = (title: string, author: string) =>
+      db.query(
+        `insert into songs (title, author, song_path, user_id) values ($1, $2, $1, '${ALICE}')`,
+        [title, author]
+      );
+    await add("a1", "New Band");
+    await add("a2", " new band ");
+    await add("a3", "\u0905\u0930\u093f\u091c\u0940\u0924");
+    await add("a4", "\u6771\u4eac");
+
+    const { rows } = await db.query<{ artist_id: number }>(
+      "select artist_id from songs where title like 'a_' order by title"
+    );
+    const ids = rows.map((r) => r.artist_id);
+    expect(ids.every(Boolean)).toBe(true);
+    expect(ids[0]).toBe(ids[1]);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it("does not let a visitor add a song to the shared catalogue", async () => {
+    await expect(
+      as(
+        ALICE,
+        "insert into songs (title, author, song_path) values ('x', 'y', 'library/x.mp3')"
+      )
+    ).rejects.toThrow(DENIED);
+  });
 });

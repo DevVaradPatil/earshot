@@ -15,6 +15,7 @@ import {
   VolumeControl,
 } from "./PlayerControls";
 import Queue from "./Queue";
+import SongCredit from "./SongCredit";
 import useActiveSong from "@/hooks/useActiveSong";
 import { useAudio, usePreload } from "@/hooks/useAudio";
 import useLoadImage from "@/hooks/useLoadImage";
@@ -101,6 +102,7 @@ const Player = () => {
         <div className="flex min-w-0 items-center gap-x-3">
           <TrackInfo song={song} />
           <LikeButton songId={song.id} />
+          <SongCredit song={song} className="hidden shrink-0 xl:block" />
         </div>
         <div className="flex flex-col items-center">
           <Transport />

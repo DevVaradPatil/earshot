@@ -22,7 +22,7 @@ export const sanitizeForOrFilter = (query: string) =>
   query.replace(OR_FILTER_SYNTAX, " ").trim();
 
 /**
- * Searches songs by title *or* author, and artists by name.
+ * Searches songs by title, author, album or genre, and artists by name.
  *
  * Previously title-only, which meant searching for a performer whose name is
  * printed under every one of their tracks returned nothing.
@@ -48,7 +48,11 @@ const searchCatalog = async (
     supabase
       .from("songs")
       .select("*")
-      .or(`title.ilike.${pattern},author.ilike.${pattern}`)
+      .or(
+        ["title", "author", "album", "genre"]
+          .map((column) => `${column}.ilike.${pattern}`)
+          .join(",")
+      )
       .order("created_at", { ascending: false })
       .limit(limit),
     supabase
