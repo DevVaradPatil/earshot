@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSupabaseClient } from "@/hooks/useSupabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useUser } from "./useUser";
+import { logger } from "@/libs/logger";
 
 export interface ChatMessage {
   id: number | string;
@@ -43,6 +44,11 @@ const useRoomChannel = (roomCode: string) => {
   const [status, setStatus] = useState<RoomStatus>("closed");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [listeners, setListeners] = useState(1);
+  // The room this user has been admitted to. Reads, sends and the private
+  // channel are all checked against that record in the database.
+  const [joinedRoom, setJoinedRoom] = useState<string | null>(null);
+  const userId = user?.id;
+  const isMember = joinedRoom === `${userId}:${roomCode}`;
 
   const onPlaySong = useRef<((songId: number) => void) | null>(null);
   const setOnPlaySong = useCallback((handler: (songId: number) => void) => {
@@ -59,9 +65,34 @@ const useRoomChannel = (roomCode: string) => {
     []
   );
 
+  // ---- membership --------------------------------------------------------
+  useEffect(() => {
+    if (!roomCode || !userId) return;
+    let cancelled = false;
+
+    (async () => {
+      const { error } = await supabase
+        .from("room_members")
+        .upsert(
+          { room_code: roomCode, user_id: userId },
+          { onConflict: "room_code,user_id", ignoreDuplicates: true }
+        );
+      if (cancelled) return;
+      if (error) {
+        logger.error(error.message, { scope: "useRoomChannel", roomCode });
+        return;
+      }
+      setJoinedRoom(`${userId}:${roomCode}`);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roomCode, userId, supabase]);
+
   // ---- history -----------------------------------------------------------
   useEffect(() => {
-    if (!roomCode || !user) return;
+    if (!isMember) return;
     let cancelled = false;
 
     (async () => {
@@ -80,15 +111,15 @@ const useRoomChannel = (roomCode: string) => {
     return () => {
       cancelled = true;
     };
-  }, [roomCode, user, supabase]);
+  }, [roomCode, isMember, supabase]);
 
   // ---- channel -----------------------------------------------------------
   useEffect(() => {
-    if (!roomCode || !user) return;
+    if (!isMember || !userId) return;
 
     const channel = supabase
       .channel(`room:${roomCode}`, {
-        config: { presence: { key: user.id } },
+        config: { private: true, presence: { key: userId } },
       })
       .on("broadcast", { event: "PLAY_SONG" }, ({ payload }) => {
         const songId = payload?.songId;
@@ -147,7 +178,9 @@ const useRoomChannel = (roomCode: string) => {
       supabase.removeChannel(channel);
       setStatus("closed");
     };
-  }, [roomCode, user, supabase]);
+    // userId, not user: the session object is replaced on every token refresh,
+    // which would drop and rejoin the room.
+  }, [roomCode, isMember, userId, supabase]);
 
   // ---- actions -----------------------------------------------------------
   const broadcastSong = useCallback((songId: number) => {
@@ -180,7 +213,6 @@ const useRoomChannel = (roomCode: string) => {
         room_code: roomCode,
         user_id: user.id,
         content: trimmed,
-        email: user.email,
         full_name: user.user_metadata?.full_name ?? null,
         avatar_url: user.user_metadata?.avatar_url ?? null,
       });

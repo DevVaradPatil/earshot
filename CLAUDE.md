@@ -8,7 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev          # Next.js dev server on :3000
 npm run build        # production build
 npm start            # serve the production build
-npm run lint         # next lint + jsx-a11y
+npm run lint         # eslint + jsx-a11y
+npm test             # vitest, including the database rules
 npm run typecheck    # tsc --noEmit
 npm run format       # prettier --write .
 npm run format:check # prettier --check . (CI gate)
@@ -18,9 +19,16 @@ Everything runs on Vercel — there is no second host and no separate process to
 start. CI (`.github/workflows/ci.yml`) gates on typecheck, lint, format, build,
 and `npm audit --omit=dev --audit-level=high`.
 
-There is still no test suite or test runner. Migrations live in
-`supabase/migrations/`; several are written but **not yet applied** — check
-`IMPROVEMENT_PLAN.md` before assuming the live schema matches them.
+`test/db/policies.test.ts` runs every migration against an in-process Postgres
+and checks who can read and write what. Extend it with any policy change.
+Migrations live in `supabase/migrations/` and are pasted into the Supabase SQL
+editor by hand; `supabase/README.md` tracks which are applied.
+
+Never create policies in the dashboard. Postgres allows a row if _any_ policy
+allows it, so a stray permissive one silently defeats the rest.
+
+`npm run format` also rewrites untracked local folders. To format only project
+files, pass the output of `git ls-files` to prettier.
 
 ## Environment
 
@@ -31,11 +39,11 @@ key and which are server-only. See `IMPROVEMENT_PLAN.md` §3.0 for the history:
 `next.config.js` derives the Supabase image hostname from
 `NEXT_PUBLIC_SUPABASE_URL` via `remotePatterns`, so pointing at a different
 project no longer needs a code edit. It also sets the security headers,
-including a **report-only** CSP that has not yet been promoted to enforcing.
+including an enforced CSP: a new third-party origin must be added there.
 
 ## Architecture
 
-Next.js 13.5 App Router, TypeScript, `@/*` aliased to the repo root.
+Next.js 16 App Router, TypeScript, `@/*` aliased to the repo root.
 
 ### Composition root
 
@@ -43,7 +51,7 @@ Next.js 13.5 App Router, TypeScript, `@/*` aliased to the repo root.
 
 `ToasterProvider` → `SupabaseProvider` (`SessionContextProvider` with a browser client) → `UserProvider` (`MyUserContextProvider` from `hooks/useUser.tsx`) → `ModalProvider` + `Sidebar` (wraps all page content) + `Player`.
 
-`ModalProvider` mounts every modal globally behind a hydration guard; modals are opened from anywhere through Zustand toggle hooks (`useAuthModel`, `useUploadModal`, `useSubscribeModal`, `usePlaylistModal`). `useUser` layers Supabase `users` + active `subscriptions` rows on top of the Supabase session and throws if used outside its provider. `middleware.ts` exists solely to refresh the auth session cookie.
+`ModalProvider` mounts every modal globally behind a hydration guard; modals are opened from anywhere through Zustand toggle hooks (`useAuthModel`, `useUploadModal`, `useSubscribeModal`, `usePlaylistModal`). `useUser` layers Supabase `users` + active `subscriptions` rows on top of the Supabase session and throws if used outside its provider. `proxy.ts` (Next 16's name for middleware) exists solely to refresh the auth session cookie.
 
 ### Data access
 
@@ -88,6 +96,9 @@ feature did not need one.
 
 `hooks/useRoomChannel.ts` is the whole implementation. It opens one Supabase
 Realtime channel per room (`room:<CODE>`) carrying three things:
+
+The channel is **private**. Joining inserts a `room_members` row, and the
+policies on `realtime.messages` and `messages` check it.
 
 - **`broadcast`** on the `PLAY_SONG` event for track changes — ephemeral, since
   a late joiner does not need history.

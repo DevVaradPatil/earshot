@@ -26,7 +26,7 @@ const useGetSongById = (id?: number) => {
       if (cancelled) return;
 
       if (error) {
-        toast.error(error.message);
+        toast.error("Could not load that song.");
         setLoaded({ id, song: undefined });
         return;
       }

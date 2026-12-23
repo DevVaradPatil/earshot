@@ -19,7 +19,7 @@ const getLikedSongs = async (): Promise<Song[]> => {
     .eq("user_id", session.user.id)
     .order("created_at", { ascending: false });
   if (error) {
-    logger.error("Query failed", { scope: "actions\getLikedSongs" }, error);
+    logger.error("Query failed", { scope: "getLikedSongs" }, error);
     return [];
   }
 

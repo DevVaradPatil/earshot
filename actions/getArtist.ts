@@ -11,8 +11,8 @@ export interface ArtistPage {
 /**
  * An artist, their catalog, and the viewer's relationship to them.
  *
- * Follower count is read with `head: true` so Postgres returns the count
- * without shipping the rows.
+ * The follower count comes from a database function: who follows whom is
+ * private, so only the number is readable.
  */
 const getArtist = async (slug: string): Promise<ArtistPage | null> => {
   const supabase = await createClient();
@@ -29,16 +29,13 @@ const getArtist = async (slug: string): Promise<ArtistPage | null> => {
     data: { session },
   } = await supabase.auth.getSession();
 
-  const [{ data: songs }, { count }, { data: follow }] = await Promise.all([
+  const [{ data: songs }, { data: count }, { data: follow }] = await Promise.all([
     supabase
       .from("songs")
       .select("*")
       .eq("artist_id", artist.id)
       .order("created_at", { ascending: false }),
-    supabase
-      .from("follows")
-      .select("*", { count: "exact", head: true })
-      .eq("artist_id", artist.id),
+    supabase.rpc("artist_follower_count", { p_artist_id: artist.id }),
     session?.user
       ? supabase
           .from("follows")

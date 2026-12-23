@@ -27,8 +27,11 @@ const MusicRoom = () => {
   };
 
   const generateRoomCode = () => {
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    setRoomCode(code);
+    // The code is what lets people in, so it must not be guessable. No I, O,
+    // 0 or 1: 32 symbols divide 256 evenly, and none look alike.
+    const symbols = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    setRoomCode(Array.from(bytes, (byte) => symbols[byte % 32]).join(""));
   };
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {

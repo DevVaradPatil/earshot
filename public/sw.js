@@ -16,7 +16,7 @@
  *     left alone entirely.
  */
 
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `shell-${VERSION}`;
 const ASSET_CACHE = `assets-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -25,7 +25,9 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((cache) => cache.addAll([OFFLINE_URL]))
+      // Fetched without cookies: the layout renders the signed-in user's
+      // library, which must not be stored on a shared device.
+      .then((cache) => cache.add(new Request(OFFLINE_URL, { credentials: "omit" })))
       .then(() => self.skipWaiting())
   );
 });

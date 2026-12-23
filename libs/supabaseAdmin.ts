@@ -62,8 +62,11 @@ const createOrRetrieveCustomer = async ({
     .from("customers")
     .select("stripe_customer_id")
     .eq("id", uuid)
-    .single();
-  if (error || !data?.stripe_customer_id) {
+    .maybeSingle();
+  // "No row" means a new customer. A failed query does not, and treating it as
+  // one created a duplicate Stripe customer.
+  if (error) throw error;
+  if (!data?.stripe_customer_id) {
     const customerData: { metadata: { supabaseUUID: string }; email?: string } = {
       metadata: {
         supabaseUUID: uuid,
@@ -73,7 +76,7 @@ const createOrRetrieveCustomer = async ({
     const customer = await stripe.customers.create(customerData);
     const { error: supabaseError } = await supabaseAdmin
       .from("customers")
-      .insert([{ id: uuid, stripe_customer_id: customer.id }]);
+      .upsert([{ id: uuid, stripe_customer_id: customer.id }]);
     if (supabaseError) throw supabaseError;
     logger.info("Stripe customer created", { scope: "supabaseAdmin", userId: uuid });
     return customer.id;

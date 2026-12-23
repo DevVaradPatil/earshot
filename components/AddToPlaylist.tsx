@@ -42,7 +42,7 @@ const AddToPlaylist: React.FC<AddToPlaylistProps> = ({ songId }) => {
       ]);
 
       if (error) {
-        toast.error(error.message);
+        toast.error("Could not load your playlists.");
         return;
       }
 

@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
  * written onto both the request (so downstream server components see them)
  * and the response (so the browser stores them).
  */
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   let response = NextResponse.next({ request: req });
 
   const supabase = createServerClient(

@@ -1,0 +1,161 @@
+// @vitest-environment node
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * Runs every real migration against an in-process Postgres and checks who can
+ * reach what. The fixture includes leftover permissive policies, because those
+ * are what left private tables public after migration 1.
+ */
+const ALICE = "00000000-0000-0000-0000-00000000000a";
+const BOB = "00000000-0000-0000-0000-00000000000b";
+const MIGRATIONS = path.join(process.cwd(), "supabase/migrations");
+const RESET = "20261223000009_reset_policies.sql";
+
+let db: PGlite;
+const leakedBeforeReset: Record<string, number> = {};
+
+const as = async (user: string | null, sql: string, topic = "") => {
+  await db.exec(
+    `select set_config('request.jwt.claim.sub', '${user ?? ""}', false);
+     select set_config('realtime.topic', '${topic}', false);
+     set role ${user ? "authenticated" : "anon"};`
+  );
+  try {
+    return (await db.query<Record<string, unknown>>(sql)).rows;
+  } finally {
+    await db.exec("reset role");
+  }
+};
+const count = async (user: string | null, table: string, topic?: string) =>
+  (await as(user, `select 1 from ${table}`, topic)).length;
+
+const DENIED = /row-level security|permission denied/;
+
+beforeAll(async () => {
+  db = await PGlite.create({ extensions: { pg_trgm } });
+  await db.exec(readFileSync(path.join(__dirname, "baseline.sql"), "utf8"));
+  await db.exec(`
+    insert into auth.users values ('${ALICE}', 'alice@example.com'), ('${BOB}', 'bob@example.com');
+    insert into public.users (id) values ('${ALICE}'), ('${BOB}');
+    insert into public.songs (title, author, song_path, user_id) values ('One', 'Artist', 'flat', '${ALICE}');
+    insert into public.liked_songs (user_id, song_id) values ('${ALICE}', 1);
+    insert into public.playlists (user_id, name, song_ids) values ('${ALICE}', 'Mix', '{1}');
+    insert into public.customers values ('${ALICE}', 'cus_1');
+    insert into public.subscriptions (id, user_id, status) values ('sub_1', '${ALICE}', 'active');
+  `);
+
+  for (const file of readdirSync(MIGRATIONS).sort()) {
+    if (file === RESET) {
+      leakedBeforeReset.liked_songs = await count(null, "liked_songs");
+      leakedBeforeReset.playlists = await count(null, "playlists");
+    }
+    const sql = readFileSync(path.join(MIGRATIONS, file), "utf8");
+    await db.exec(sql);
+    // The reset claims to be safe to run twice.
+    if (file === RESET) await db.exec(sql);
+  }
+
+  await db.exec(`
+    insert into public.follows (user_id, artist_id) values ('${ALICE}', 1);
+    insert into public.play_events (user_id, song_id) values ('${ALICE}', 1);
+    insert into public.room_members (room_code, user_id) values ('ROOM01', '${ALICE}');
+    insert into public.messages (room_code, user_id, content) values ('ROOM01', '${ALICE}', 'hi');
+    insert into storage.objects (bucket_id, name) values ('songs', '${ALICE}/a.mp3');
+    insert into realtime.messages (extension, topic) values ('broadcast', 'room:ROOM01');
+  `);
+}, 60_000);
+
+describe("database access rules", () => {
+  it("reproduces the original leak before the reset", () => {
+    expect(leakedBeforeReset).toEqual({ liked_songs: 1, playlists: 1 });
+  });
+
+  it.each([
+    "users",
+    "liked_songs",
+    "playlists",
+    "playlist_songs",
+    "play_events",
+    "follows",
+    "messages",
+    "customers",
+    "subscriptions",
+    "room_members",
+    "storage.objects",
+  ])("hides %s from visitors and from other users", async (table) => {
+    expect(await count(null, table)).toBe(0);
+    // Bob legitimately sees his own profile row and nothing else.
+    expect(await count(BOB, table)).toBe(table === "users" ? 1 : 0);
+  });
+
+  it.each(["songs", "artists"])("keeps %s public", async (table) => {
+    expect(await count(null, table)).toBeGreaterThan(0);
+  });
+
+  it("lets owners read their own data", async () => {
+    for (const table of ["liked_songs", "playlists", "playlist_songs", "follows"]) {
+      expect(await count(ALICE, table)).toBe(1);
+    }
+  });
+
+  it("rejects writing as somebody else", async () => {
+    const like = `insert into liked_songs (user_id, song_id) values ('${ALICE}', 1)`;
+    await expect(as(BOB, like)).rejects.toThrow(DENIED);
+    await expect(as(null, like)).rejects.toThrow(DENIED);
+    await expect(
+      as(BOB, "insert into playlist_songs (playlist_id, song_id) values (1, 1)")
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("publishes a follower count without the followers", async () => {
+    const rows = await as(null, "select artist_follower_count(1) as n");
+    expect(Number(rows[0].n)).toBe(1);
+  });
+
+  it("allows uploads only for subscribers, into their own folder", async () => {
+    const song = (user: string, folder: string) =>
+      `insert into songs (title, author, song_path, user_id) values ('T', 'A', '${folder}/x.mp3', '${user}')`;
+    const file = (bucket: string, folder: string) =>
+      `insert into storage.objects (bucket_id, name) values ('${bucket}', '${folder}/x')`;
+
+    await as(ALICE, song(ALICE, ALICE));
+    await as(ALICE, file("songs", ALICE));
+    await as(BOB, file("images", BOB));
+
+    await expect(as(ALICE, song(ALICE, BOB))).rejects.toThrow(DENIED);
+    await expect(as(BOB, song(BOB, BOB))).rejects.toThrow(DENIED);
+    await expect(as(BOB, file("songs", BOB))).rejects.toThrow(DENIED);
+    await expect(as(BOB, file("images", ALICE))).rejects.toThrow(DENIED);
+  });
+
+  it("does not let an owner repoint a song at another file", async () => {
+    await as(ALICE, "update songs set title = 'Renamed' where id = 1");
+    await expect(
+      as(ALICE, "update songs set song_path = 'other' where id = 1")
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("opens a room only to people who joined it", async () => {
+    const topic = "room:ROOM01";
+    const say = `insert into messages (room_code, user_id, content) values ('ROOM01', '${BOB}', 'yo')`;
+    const broadcast = "insert into realtime.messages (extension) values ('broadcast')";
+
+    expect(await count(BOB, "realtime.messages", topic)).toBe(0);
+    await expect(as(BOB, say)).rejects.toThrow(DENIED);
+    await expect(as(BOB, broadcast, topic)).rejects.toThrow(DENIED);
+
+    await as(
+      BOB,
+      `insert into room_members (room_code, user_id) values ('ROOM01', '${BOB}')`
+    );
+    expect(await count(BOB, "messages")).toBe(1);
+    await as(BOB, say);
+    await as(BOB, broadcast, topic);
+    await expect(as(BOB, broadcast, "room:OTHER1")).rejects.toThrow(DENIED);
+  });
+});

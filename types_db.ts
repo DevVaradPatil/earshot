@@ -122,7 +122,6 @@ export interface Database {
           id: number;
           room_code: string;
           user_id: string | null;
-          email: string | null;
           content: string;
           full_name: string | null;
           avatar_url: string | null;
@@ -132,7 +131,6 @@ export interface Database {
           id?: number;
           room_code: string;
           user_id?: string | null;
-          email?: string | null;
           content: string;
           full_name?: string | null;
           avatar_url?: string | null;
@@ -142,7 +140,6 @@ export interface Database {
           id?: number;
           room_code?: string;
           user_id?: string | null;
-          email?: string | null;
           content?: string;
           full_name?: string | null;
           avatar_url?: string | null;
@@ -338,6 +335,12 @@ export interface Database {
         };
         Relationships: [];
       };
+      room_members: {
+        Row: { room_code: string; user_id: string; joined_at: string };
+        Insert: { room_code: string; user_id: string; joined_at?: string };
+        Update: { room_code?: string; user_id?: string; joined_at?: string };
+        Relationships: [];
+      };
       songs: {
         Row: {
           artist_id: number | null;
@@ -481,7 +484,7 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      artist_follower_count: { Args: { p_artist_id: number }; Returns: number };
     };
     Enums: {
       pricing_plan_interval: "day" | "week" | "month" | "year";
