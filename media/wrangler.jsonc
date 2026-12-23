@@ -1,0 +1,14 @@
+{
+  // Hosts the imported music. Free plan: no storage charge, 20,000 files,
+  // 25 MB per file. Past 100,000 song requests a day it refuses, never bills.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "music-library",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // Covers are served directly. Only songs need the worker, for seeking.
+    "run_worker_first": ["/library/*.mp3"],
+  },
+}

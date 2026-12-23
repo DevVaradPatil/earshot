@@ -17,8 +17,9 @@ have applied here as you go.
 | 7   | `20260827000007_play_events.sql`                    | ✅ **Applied** | Listening history for "Recently played"       |
 | 8   | `20260827000008_artists_and_follows.sql`            | ✅ **Applied** | Artists as entities + following               |
 | 9   | `20261223000009_reset_policies.sql`                 | ✅ **Applied** | Replaces every policy with a known set        |
-| 10  | `20261223000010_room_chat_members_only.sql`         | Pending        | Run only after the matching code is live      |
+| 10  | `20261223000010_room_chat_members_only.sql`         | ✅ **Applied** | Run only after the matching code is live      |
 | 11  | `20261223000011_advisor_fixes.sql`                  | ✅ **Applied** | Function lockdown and two indexes             |
+| 12  | `20261223000012_song_details.sql`                   | ✅ **Applied** | Song details, credits, an artist per new song |
 
 ## Known gotchas
 

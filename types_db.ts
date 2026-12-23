@@ -350,7 +350,13 @@ export interface Database {
           image_path: string | null;
           song_path: string;
           title: string;
-          user_id: string;
+          user_id: string | null;
+          duration_seconds: number | null;
+          genre: string | null;
+          album: string | null;
+          license: string | null;
+          license_url: string | null;
+          source_url: string | null;
         };
         Insert: {
           artist_id?: number | null;
@@ -360,7 +366,13 @@ export interface Database {
           image_path?: string | null;
           song_path: string;
           title: string;
-          user_id: string;
+          user_id?: string | null;
+          duration_seconds?: number | null;
+          genre?: string | null;
+          album?: string | null;
+          license?: string | null;
+          license_url?: string | null;
+          source_url?: string | null;
         };
         Update: {
           artist_id?: number | null;
@@ -370,7 +382,13 @@ export interface Database {
           image_path?: string | null;
           song_path?: string;
           title?: string;
-          user_id?: string;
+          user_id?: string | null;
+          duration_seconds?: number | null;
+          genre?: string | null;
+          album?: string | null;
+          license?: string | null;
+          license_url?: string | null;
+          source_url?: string | null;
         };
         Relationships: [
           {

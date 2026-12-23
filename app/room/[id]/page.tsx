@@ -38,7 +38,7 @@ const Room = () => {
             `/api/songs?title=${encodeURIComponent(query)}`,
             { signal }
           );
-          if (response.ok) setSongs(await response.json());
+          if (response.ok) setSongs((await response.json()).songs);
         } catch {
           // aborted or offline
         }

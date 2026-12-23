@@ -40,3 +40,7 @@ next-env.d.ts
 
 # local dev server config
 .claude/launch.json
+
+# imported music, rebuilt by scripts/import-music.mjs
+/media/public/library/
+/media/.wrangler/

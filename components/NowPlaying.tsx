@@ -6,6 +6,7 @@ import { MdKeyboardArrowDown, MdQueueMusic } from "react-icons/md";
 
 import AddToPlaylist from "./AddToPlaylist";
 import LikeButton from "./LikeButton";
+import SongCredit from "./SongCredit";
 import { SeekBar, Transport } from "./PlayerControls";
 import useLoadImage from "@/hooks/useLoadImage";
 import { Song } from "@/types";
@@ -62,6 +63,7 @@ const NowPlaying: React.FC<NowPlayingProps> = ({
                 {song.title}
               </Dialog.Title>
               <p className="truncate text-content-muted">{song.author}</p>
+              <SongCredit song={song} className="mt-1" />
             </div>
             <AddToPlaylist songId={song.id} />
             <LikeButton songId={song.id} />

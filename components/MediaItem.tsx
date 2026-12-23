@@ -2,6 +2,7 @@
 
 import useLoadImage from "@/hooks/useLoadImage";
 import usePlayer from "@/hooks/usePlayer";
+import { formatTime } from "@/libs/helpers";
 import { Song } from "@/types";
 import Image from "next/image";
 import { motion } from "framer-motion";
@@ -64,6 +65,11 @@ const MediaItem: React.FC<MediaItemProps> = ({
         </p>
         <p className="text-content-muted text-sm truncate">{data.author}</p>
       </div>
+      {data.duration_seconds && (
+        <span className="ml-auto shrink-0 pl-2 text-sm tabular-nums text-content-muted">
+          {formatTime(data.duration_seconds)}
+        </span>
+      )}
     </motion.button>
   );
 };

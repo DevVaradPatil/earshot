@@ -42,6 +42,9 @@ export const postData = async ({
   return res.json();
 };
 
+export const formatTime = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
 export const toDateTime = (secs: number) => {
   return new Date(secs * 1000);
 };

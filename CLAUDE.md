@@ -68,6 +68,14 @@ Tables: `users`, `songs`, `liked_songs`, `playlists`, `subscriptions`, `products
 
 Storage uses two buckets, `songs` and `images`. Rows store bucket-relative paths (`song_path`, `image_path`); URLs are resolved client-side via `getPublicUrl` in `hooks/useLoadSongUrl.ts` and `hooks/useLoadImage.ts` — never store full URLs in the DB.
 
+Imported music is the exception: paths starting `library/` resolve to a free
+Cloudflare Worker (`media/`) through `libs/media.ts`. `scripts/import-music.mjs`
+fills it, using only CC BY, CC BY-SA and CC0 sources, and every such song must keep
+showing its credit (`SongCredit`, `/credits`). To add music: run the script, deploy
+`media/`, then run it with `--publish`. Deploying replaces the whole library with
+the local `media/public/library`, which git ignores, so never deploy it half empty.
+R2 is ruled out: it needs a payment method.
+
 Playlists keep membership in a `song_ids` array column, mutated read-modify-write with toggle semantics in `components/AddToPlaylist.tsx`.
 
 ### Playback
