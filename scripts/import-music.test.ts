@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
 
-import { parseLicense, pickGenre } from "./import-music.mjs";
+import { fileKey, parseLicense, pickGenre } from "./import-music.mjs";
 
 it("accepts only licences that allow a converted copy in an app with a paid plan", () => {
   expect(parseLicense("http://creativecommons.org/licenses/by-sa/3.0/us/")).toEqual({
@@ -23,4 +23,11 @@ it("sorts by the most specific style", () => {
   expect(pickGenre(["Electronic", "Hip-Hop"])).toBe("Hip Hop");
   expect(pickGenre(["dark ambient"])).toBe("Ambient");
   expect(pickGenre(["netlabel"])).toBeNull();
+});
+
+it("never gives two songs the same file", () => {
+  const long = "a very long release name that goes on well past sixty characters part";
+  const keys = [`${long} one`, `${long} two`, "x \u6771", "x \u4eac"].map(fileKey);
+  expect(new Set(keys).size).toBe(4);
+  expect(keys.every((key) => /^[a-z0-9-]{1,60}$/.test(key))).toBe(true);
 });

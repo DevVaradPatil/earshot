@@ -11,6 +11,7 @@
  * plan, "NoDerivatives" because every file is converted. Needs ffmpeg.
  */
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -28,7 +29,7 @@ const CATALOG = path.join(ROOT, "media/catalog.json");
 const RELEASES_PER_GENRE = 5;
 const TRACKS_PER_RELEASE = 2;
 const INCOMPETECH_PER_GENRE = 3;
-const WORKERS = 4;
+const WORKERS = 6;
 const SECONDS = { min: 75, max: 480 };
 
 const HEADERS = { "User-Agent": "music-library-import/1.0" };
@@ -53,13 +54,20 @@ const SKIP =
   /\b(noise\w*|noisecore|remix\w*|mixtape|dj|mix|mash.?ups?|plunder\w*|sampl\w*|bootleg|covers?|tribute|soundtrack|live|podcast|radio|spoken|speech|vaporwave|meme|ai|suno|udio|nsfw|porn\w*|sex\w*|fuck\w*|shit\w*|cunt|bitch\w*|nazi\w*|rape|kill\w*|suicide|trash\w*|zappa|sebkha.*|demo|test|compilation|various)\b/i;
 
 const list = (value) => [value ?? []].flat();
-const slugify = (text) =>
-  text
-    .normalize("NFKD")
+/**
+ * A readable file name that is unique to this text. Whatever a slug drops, such
+ * as the end of a long title or Japanese letters, is covered by a hash, or two
+ * songs could share one file.
+ */
+export const fileKey = (text) => {
+  const slug = text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
+    .replace(/^-|-$/g, "");
+  if (slug.length <= 60 && /^[\x20-\x7e]*$/.test(text)) return slug;
+  const hash = createHash("sha256").update(text).digest("hex").slice(0, 8);
+  return `${slug.slice(0, 50).replace(/-$/, "")}-${hash}`;
+};
 
 const getJson = async (url) => {
   const res = await fetch(url, {
@@ -179,7 +187,7 @@ const readArchiveRelease = async ({ id, creator, genre }) => {
     )
     .slice(0, TRACKS_PER_RELEASE)
     .map((file) => ({
-      key: slugify(`${id}-${file.title}`),
+      key: fileKey(`${id}-${file.title}`),
       title: file.title.trim(),
       author: creator,
       album: (file.album || list(metadata.title)[0]).trim(),
@@ -221,7 +229,7 @@ const findIncompetechTracks = async () => {
       if (taken[genre] > INCOMPETECH_PER_GENRE) return [];
       return [
         {
-          key: slugify(`kevin-macleod-${piece.title}`),
+          key: fileKey(`kevin-macleod-${piece.title}`),
           title: piece.title,
           author: "Kevin MacLeod",
           album: null,
@@ -333,7 +341,7 @@ const build = async () => {
   const readable = (await inParallel(shortlist, readArchiveRelease)).filter(
     (tracks) => tracks.length > 0
   );
-  const chosen = [
+  const candidates = [
     ...GENRES.flatMap((genre) =>
       readable
         .filter(([track]) => track.genre === genre)
@@ -342,6 +350,8 @@ const build = async () => {
     ),
     ...incompetech,
   ];
+  // A release can list the same title twice, in two versions.
+  const chosen = [...new Map(candidates.map((track) => [track.key, track])).values()];
   if (releases.length === 0) throw new Error("The Internet Archive returned nothing");
   console.log(`${releases.length} usable releases, ${chosen.length} tracks chosen`);
 
