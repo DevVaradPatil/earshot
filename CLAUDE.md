@@ -72,17 +72,22 @@ Playlists keep membership in a `song_ids` array column, mutated read-modify-writ
 
 ### Playback
 
-`hooks/usePlayer.ts` is a Zustand store holding only `ids` (the queue),
-`activeId`, `isPlaying`, and `volume`. There is no audio element in the store.
+`hooks/usePlayer.ts` is a Zustand store holding what _should_ be happening: the
+queue, `activeId`, `isPlaying`, volume, and `pendingSeek`. **Always subscribe
+with a selector** — `usePlayer((s) => s.activeId)`, never `usePlayer()`.
 
-**Always subscribe with a selector** — `usePlayer((s) => s.activeId)`, never
-`usePlayer()`. Playback position is deliberately _not_ in this store; it ticks
-every 500ms and lives in `PlayerContent` local state. Putting it back would
-re-render every subscriber twice a second.
+`libs/audio.ts` owns the one `<audio>` element, outside React.
+`hooks/useAudio.ts` makes it follow the store, in a single effect because order
+matters: load, seek, play. Never touch the element from a component; call a
+store action. Position is not in the store; read it with `usePlaybackClock`,
+low in the tree.
 
-`components/Player.tsx` resolves `activeId` → song row → public URL, then renders `PlayerContent` **keyed by `songUrl`**. Switching tracks therefore remounts `PlayerContent` and its `use-sound` (howler) instance — this remount _is_ the track-change mechanism, so preserve the `key` when editing. Position is polled from howler every 500ms into the store.
+Anything that starts a track goes through `start` in the store, which rewinds
+when the track is already active. Without that, repeat-one is silent.
 
-`hooks/useOnPlay.ts` is the single entry point for starting playback from any list: it opens the auth modal when signed out, then sets `activeId` plus the full list as the queue. The subscription gate in it is commented out, so premium gating is currently inactive even though Stripe checkout works.
+`hooks/useActiveSong.ts` resolves `activeId` to a row and fetches the next one
+ahead. `hooks/useOnPlay.ts` is the entry point for playing from any list.
+Listening needs no account.
 
 ### Stripe
 
@@ -100,8 +105,10 @@ Realtime channel per room (`room:<CODE>`) carrying three things:
 The channel is **private**. Joining inserts a `room_members` row, and the
 policies on `realtime.messages` and `messages` check it.
 
-- **`broadcast`** on the `PLAY_SONG` event for track changes — ephemeral, since
-  a late joiner does not need history.
+- **`broadcast`** of `STATE` and `SYNC_REQUEST`. `libs/roomSync.ts` decides what
+  to send and how to follow: every change sends the complete playback state,
+  including the queue, and there is no host. It is independent of Supabase, so
+  `libs/roomSync.test.ts` runs several simulated listeners against each other.
 - **`postgres_changes`** on `INSERT` into `messages` filtered by `room_code`,
   so chat persistence and delivery are the same mechanism. `messages.user_id`
   plus an RLS `with check (auth.uid() = user_id)` is what prevents the
@@ -113,8 +120,7 @@ policies on `realtime.messages` and `messages` check it.
 stops arriving. Retention is a `pg_cron` job, not application code.
 
 `app/room/[id]/page.tsx` owns the channel and passes messages down to
-`Chat.tsx`, which is presentational. `lastSyncedId` guards against echoing a
-received track straight back out.
+`Chat.tsx`, which is presentational.
 
 ## Conventions
 

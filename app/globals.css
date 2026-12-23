@@ -9,21 +9,6 @@ body,
   background-color: black;
   color-scheme: dark;
 }
-.centered-modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 999; /* Adjust the z-index value as needed */
-  /* Add other styling like width, height, background, etc. */
-  width: 100vw;
-  height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: rgba(0, 0, 0, 0.5);
-}
-
 .css-selector {
   /* Was a four-colour gradient animating on a 45s infinite loop on every
      page — dated, and a continuous repaint behind all content. A static

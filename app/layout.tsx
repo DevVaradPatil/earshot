@@ -4,6 +4,7 @@ import "./globals.css";
 import "./styles.css";
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
+import { preconnect } from "react-dom";
 import SupabaseProvider from "@/providers/SupabaseProvider";
 import UserProvider from "@/providers/UserProvider";
 import ModalProvider from "@/providers/ModalProvider";
@@ -12,6 +13,7 @@ import { LikedSongsProvider } from "@/hooks/useLikedSongs";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import getSongsByUserId from "@/actions/getSongsByUserId";
 import Player from "@/components/Player";
+import MobileNav from "@/components/MobileNav";
 import getActiveProductsWithPrices from "@/actions/getActiveProductsWithPrices";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -41,6 +43,9 @@ export const viewport: Viewport = {
 export const revalidate = 0;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Songs stream from here, so have the connection open before the first play.
+  preconnect(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+
   const userSongs = await getSongsByUserId();
   const products = await getActiveProductsWithPrices();
   return (
@@ -51,8 +56,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <UserProvider>
             <LikedSongsProvider>
               <ModalProvider products={products} />
-              <Sidebar songs={userSongs}>{children}</Sidebar>
-              <Player />
+              <div className="flex h-dvh flex-col">
+                <Sidebar songs={userSongs}>{children}</Sidebar>
+                <Player />
+                <MobileNav />
+              </div>
             </LikedSongsProvider>
           </UserProvider>
         </SupabaseProvider>

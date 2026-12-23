@@ -95,7 +95,7 @@ const Queue: React.FC<QueueProps> = ({ isOpen, onClose }) => {
   return (
     <aside
       aria-label="Play queue"
-      className="fixed bottom-[80px] right-0 z-40 w-full max-w-sm h-[60vh] flex flex-col rounded-t-lg border border-surface-hover bg-surface shadow-2xl"
+      className="absolute bottom-full right-0 z-40 w-full max-w-sm h-[60dvh] flex flex-col rounded-t-lg border border-surface-hover bg-surface shadow-2xl"
     >
       <header className="flex items-center justify-between border-b border-surface-hover px-4 py-3">
         <div>
@@ -140,12 +140,12 @@ const Queue: React.FC<QueueProps> = ({ isOpen, onClose }) => {
             <MdDragIndicator
               size={18}
               aria-hidden="true"
-              className="shrink-0 cursor-grab text-content-subtle opacity-0 group-hover:opacity-100"
+              className="shrink-0 cursor-grab hidden text-content-subtle opacity-0 group-hover:opacity-100 md:block"
             />
             <div className="min-w-0 flex-1">
               <MediaItem data={song} onClick={setId} index={index} inPlayer />
             </div>
-            <div className="flex shrink-0 items-center opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+            <div className="flex shrink-0 items-center transition focus-within:opacity-100 group-hover:opacity-100 md:opacity-0">
               <button
                 onClick={() => move(index, -1)}
                 disabled={index === 0}

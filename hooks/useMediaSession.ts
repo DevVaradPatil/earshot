@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import useLoadImage from "./useLoadImage";
 import usePlayer from "./usePlayer";
+import { seekBy } from "./usePlayerShortcuts";
 import { Song } from "@/types";
 
 /**
@@ -23,6 +24,7 @@ const useMediaSession = (song: Song | null) => {
   const playNext = usePlayer((state) => state.playNext);
   const playPrevious = usePlayer((state) => state.playPrevious);
   const setIsPlaying = usePlayer((state) => state.setIsPlaying);
+  const requestSeek = usePlayer((state) => state.requestSeek);
 
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
@@ -54,6 +56,9 @@ const useMediaSession = (song: Song | null) => {
       ["pause", () => setIsPlaying(false)],
       ["nexttrack", () => playNext(true)],
       ["previoustrack", () => playPrevious()],
+      ["seekto", ({ seekTime }) => seekTime !== undefined && requestSeek(seekTime)],
+      ["seekforward", ({ seekOffset }) => seekBy(seekOffset ?? 10)],
+      ["seekbackward", ({ seekOffset }) => seekBy(-(seekOffset ?? 10))],
     ];
 
     for (const [action, handler] of handlers) {
@@ -73,7 +78,7 @@ const useMediaSession = (song: Song | null) => {
         }
       }
     };
-  }, [playNext, playPrevious, setIsPlaying]);
+  }, [playNext, playPrevious, setIsPlaying, requestSeek]);
 };
 
 export default useMediaSession;

@@ -38,11 +38,15 @@ const config: Config = {
         "accent-hover": "#16a34a",
       },
       keyframes: {
+        "sheet-up": {
+          from: { transform: "translateY(100%)" },
+        },
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
       },
       animation: {
+        "sheet-up": "sheet-up 0.3s cubic-bezier(0.32, 0.72, 0, 1)",
         shimmer: "shimmer 1.6s infinite",
       },
     },
