@@ -192,4 +192,26 @@ describe("database access rules", () => {
       )
     ).rejects.toThrow(DENIED);
   });
+
+  it("hides a song, and an artist with nothing else, from everyone", async () => {
+    await db.exec(
+      `insert into songs (title, author, song_path, hidden, user_id)
+       values ('Old hit', 'Gone Band', 'old', true, '${ALICE}');
+       insert into liked_songs (user_id, song_id)
+       select '${ALICE}', id from songs where title = 'Old hit'`
+    );
+    for (const user of [null, ALICE, BOB]) {
+      expect(await as(user, "select 1 from songs where title = 'Old hit'")).toEqual([]);
+      expect(await as(user, "select 1 from artists where name = 'Gone Band'")).toEqual(
+        []
+      );
+      expect(await count(user, "artists")).toBeGreaterThan(0);
+    }
+    await expect(as(ALICE, "update songs set hidden = false")).rejects.toThrow(DENIED);
+    // Kept, so unhiding brings the likes back.
+    const { rows } = await db.query(
+      "select 1 from liked_songs join songs on songs.id = song_id where title = 'Old hit'"
+    );
+    expect(rows).toHaveLength(1);
+  });
 });

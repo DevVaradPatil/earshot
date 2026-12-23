@@ -20,6 +20,7 @@ have applied here as you go.
 | 10  | `20261223000010_room_chat_members_only.sql`         | ✅ **Applied** | Run only after the matching code is live      |
 | 11  | `20261223000011_advisor_fixes.sql`                  | ✅ **Applied** | Function lockdown and two indexes             |
 | 12  | `20261223000012_song_details.sql`                   | ✅ **Applied** | Song details, credits, an artist per new song |
+| 13  | `20261223000013_hidden_songs.sql`                   | ✅ **Applied** | Hides the 17 original commercial songs        |
 
 ## Known gotchas
 

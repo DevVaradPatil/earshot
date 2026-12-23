@@ -347,6 +347,7 @@ export interface Database {
           author: string;
           created_at: string;
           id: number;
+          hidden: boolean;
           image_path: string | null;
           song_path: string;
           title: string;
@@ -363,6 +364,7 @@ export interface Database {
           author: string;
           created_at?: string;
           id?: number;
+          hidden?: boolean;
           image_path?: string | null;
           song_path: string;
           title: string;
@@ -379,6 +381,7 @@ export interface Database {
           author?: string;
           created_at?: string;
           id?: number;
+          hidden?: boolean;
           image_path?: string | null;
           song_path?: string;
           title?: string;
