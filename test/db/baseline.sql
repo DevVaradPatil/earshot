@@ -58,6 +58,15 @@ create table public.subscriptions (
   id text primary key, user_id uuid references public.users, status public.subscription_status,
   metadata jsonb, price_id text references public.prices, quantity integer);
 
+create function public.handle_new_user() returns trigger language plpgsql security definer as $$
+begin
+  insert into public.users (id, full_name, avatar_url)
+  values (new.id, null, null);
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
 -- The kind of hand-made policy that kept private tables readable after
 -- migration 1, because its name did not match the ones being dropped.
 create policy "Enable read access for all users" on public.liked_songs for select using (true);

@@ -41,7 +41,6 @@ beforeAll(async () => {
   await db.exec(readFileSync(path.join(__dirname, "baseline.sql"), "utf8"));
   await db.exec(`
     insert into auth.users values ('${ALICE}', 'alice@example.com'), ('${BOB}', 'bob@example.com');
-    insert into public.users (id) values ('${ALICE}'), ('${BOB}');
     insert into public.songs (title, author, song_path, user_id) values ('One', 'Artist', 'flat', '${ALICE}');
     insert into public.liked_songs (user_id, song_id) values ('${ALICE}', 1);
     insert into public.playlists (user_id, name, song_ids) values ('${ALICE}', 'Mix', '{1}');
@@ -131,6 +130,12 @@ describe("database access rules", () => {
     await expect(as(BOB, song(BOB, BOB))).rejects.toThrow(DENIED);
     await expect(as(BOB, file("songs", BOB))).rejects.toThrow(DENIED);
     await expect(as(BOB, file("images", ALICE))).rejects.toThrow(DENIED);
+  });
+
+  it("still creates a profile when somebody signs up", async () => {
+    const id = "00000000-0000-0000-0000-00000000000c";
+    await db.exec(`insert into auth.users values ('${id}', 'c@example.com')`);
+    expect(await count(id, "users")).toBe(1);
   });
 
   it("does not let an owner repoint a song at another file", async () => {
