@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
 
-import { fileKey, parseLicense, pickGenre } from "./import-music.mjs";
+import { cleanTitle, fileKey, parseLicense, pickGenre } from "./import-music.mjs";
 
 it("accepts only licences that allow a converted copy in an app with a paid plan", () => {
   expect(parseLicense("http://creativecommons.org/licenses/by-sa/3.0/us/")).toEqual({
@@ -30,4 +30,17 @@ it("never gives two songs the same file", () => {
   const keys = [`${long} one`, `${long} two`, "x \u6771", "x \u4eac"].map(fileKey);
   expect(new Set(keys).size).toBe(4);
   expect(keys.every((key) => /^[a-z0-9-]{1,60}$/.test(key))).toBe(true);
+});
+
+it.each([
+  ["01 Jammed", "Jammed"],
+  ["02 - Tiefsee", "Tiefsee"],
+  ["3. Time the Illusion (6:13)", "Time the Illusion"],
+  ["01 Band_-_Mist", "Mist"],
+  ["1-Collage #1", "Collage #1"],
+  ["3pm", "3pm"],
+  ["7 Days", "7 Days"],
+  ["1984", "1984"],
+])("cleans the title %s", (title, expected) => {
+  expect(cleanTitle(title, "Band | Someone")).toBe(expected);
 });

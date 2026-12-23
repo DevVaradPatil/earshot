@@ -51,7 +51,7 @@ const STYLES = [
 ];
 // Uncertain rights (covers, samples, mixes), or not something to press play on.
 const SKIP =
-  /\b(noise\w*|noisecore|remix\w*|mixtape|dj|mix|mash.?ups?|plunder\w*|sampl\w*|bootleg|covers?|tribute|soundtrack|live|podcast|radio|spoken|speech|vaporwave|meme|ai|suno|udio|nsfw|porn\w*|sex\w*|fuck\w*|shit\w*|cunt|bitch\w*|nazi\w*|rape|kill\w*|suicide|trash\w*|zappa|sebkha.*|demo|test|compilation|various)\b/i;
+  /\b(noise\w*|noisecore|remix\w*|mixtape|dj|mix|mash.?ups?|plunder\w*|sampl\w*|bootleg|covers?|tribute|soundtrack|live|podcast|radio|spoken|speech|vaporwave|meme|ai|suno|udio|nsfw|porn\w*|sex\w*|fuck\w*|shit\w*|cunt|dick\w*|cock|pussy|public domain|unknown|bitch\w*|nazi\w*|rape|kill\w*|suicide|trash\w*|zappa|sebkha.*|demo|test|compilation|various)\b/i;
 
 const list = (value) => [value ?? []].flat();
 /**
@@ -67,6 +67,20 @@ export const fileKey = (text) => {
   if (slug.length <= 60 && /^[\x20-\x7e]*$/.test(text)) return slug;
   const hash = createHash("sha256").update(text).digest("hex").slice(0, 8);
   return `${slug.slice(0, 50).replace(/-$/, "")}-${hash}`;
+};
+
+/** Titles often carry the track number, the artist or the length. */
+export const cleanTitle = (title, author) => {
+  const text = title
+    .replace(/_/g, " ")
+    .replace(/^\s*(?:0\d|\d{1,2}(?=\s*[.)-]))[\s.)-]*(?=\S)/, "")
+    .replace(/\s*\(\d{1,2}:\d{2}\)\s*$/, "")
+    .trim();
+  const prefix = `${author.split("|")[0].trim()} - `.toLowerCase();
+  return (
+    (text.toLowerCase().startsWith(prefix) ? text.slice(prefix.length) : text).trim() ||
+    title
+  );
 };
 
 const getJson = async (url) => {
@@ -147,8 +161,10 @@ const findArchiveReleases = async () => {
       const genre = pickGenre(tags);
       if (!creator || !genre || !parseLicense(item.licenseurl)) return [];
       if (SKIP.test([item.title, creator, ...tags].join(" ; "))) return [];
-      if (seen.has(creator.toLowerCase())) return [];
-      seen.add(creator.toLowerCase());
+      // "B.L.Underwood" and "BLUnderwood" are one artist.
+      const name = creator.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+      if (seen.has(name)) return [];
+      seen.add(name);
       return [{ id: item.identifier, creator, genre }];
     });
 };
@@ -188,7 +204,7 @@ const readArchiveRelease = async ({ id, creator, genre }) => {
     .slice(0, TRACKS_PER_RELEASE)
     .map((file) => ({
       key: fileKey(`${id}-${file.title}`),
-      title: file.title.trim(),
+      title: cleanTitle(file.title, creator),
       author: creator,
       album: (file.album || list(metadata.title)[0]).trim(),
       genre,
