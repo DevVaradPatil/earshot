@@ -16,6 +16,9 @@ have applied here as you go.
 | 6   | `20260827000006_playlist_songs_join_table.sql`      | ✅ **Applied** | Membership moved off the `song_ids` array     |
 | 7   | `20260827000007_play_events.sql`                    | ✅ **Applied** | Listening history for "Recently played"       |
 | 8   | `20260827000008_artists_and_follows.sql`            | ✅ **Applied** | Artists as entities + following               |
+| 9   | `20261223000009_reset_policies.sql`                 | ✅ **Applied** | Replaces every policy with a known set        |
+| 10  | `20261223000010_room_chat_members_only.sql`         | Pending        | Run only after the matching code is live      |
+| 11  | `20261223000011_advisor_fixes.sql`                  | ✅ **Applied** | Function lockdown and two indexes             |
 
 ## Known gotchas
 

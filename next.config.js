@@ -10,6 +10,8 @@ const supabaseHost = (() => {
   }
 })();
 
+const isDev = process.env.NODE_ENV === "development";
+
 const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -19,23 +21,19 @@ const securityHeaders = [
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
   },
-  // Report-only for now. A blocking CSP needs tuning against Supabase,
-  // Stripe, the room WebSocket, and the inline styles framer-motion emits
-  // — shipping one blind would break the app. Watch the browser console
-  // for violations, tighten, then promote to Content-Security-Policy.
+  // 'unsafe-inline' stays for scripts: Next inlines its bootstrap data, and
+  // nonces would force every page to be dynamic.
   {
-    key: "Content-Security-Policy-Report-Only",
+    key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      // va.vercel-scripts.com serves @vercel/analytics and speed-insights;
-      // the report-only policy was blocking both. 'unsafe-eval' is not listed
-      // on purpose — it is only needed by webpack in dev, and the report-only
-      // violations for it in development are expected.
-      "script-src 'self' 'unsafe-inline' https://js.stripe.com https://va.vercel-scripts.com",
+      // va.vercel-scripts.com serves @vercel/analytics and speed-insights.
+      // React needs eval in development only.
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://js.stripe.com https://va.vercel-scripts.com`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "media-src 'self' blob: https:",
-      `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://api.stripe.com https://vitals.vercel-insights.com`,
+      `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://api.stripe.com https://vitals.vercel-insights.com${isDev ? " ws:" : ""}`,
       "frame-src https://js.stripe.com https://hooks.stripe.com",
       "object-src 'none'",
       "base-uri 'self'",
@@ -45,6 +43,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  poweredByHeader: false,
   images: {
     remotePatterns: [
       { protocol: "https", hostname: supabaseHost },

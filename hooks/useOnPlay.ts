@@ -1,30 +1,20 @@
 import { Song } from "@/types";
+import { rememberSongs } from "./useActiveSong";
 import usePlayer from "./usePlayer";
-import useAuthModal from "./useAuthModel";
-import { useUser } from "./useUser";
-import useSubscribeModal from "./useSubscribeModal";
 
+/**
+ * Starts a song with the list it was picked from as the queue. Open to
+ * everyone: listening needs no account.
+ */
 const useOnPlay = (songs: Song[]) => {
-  const setId = usePlayer((state) => state.setId);
-  const setIds = usePlayer((state) => state.setIds);
-  const authModal = useAuthModal();
-  const { user, subscription } = useUser();
-  const subscribeModal = useSubscribeModal();
-
-  const onPlay = (id: number) => {
-    if (!user) {
-      return authModal.onOpen();
-    }
-
-    // if(!subscription) {
-    //     return subscribeModal.onOpen();
-    // }
-
-    setId(id);
-    setIds(songs.map((song) => song.id));
+  const playFrom = usePlayer((state) => state.playFrom);
+  return (id: number) => {
+    rememberSongs(songs);
+    playFrom(
+      id,
+      songs.map((song) => song.id)
+    );
   };
-
-  return onPlay;
 };
 
 export default useOnPlay;

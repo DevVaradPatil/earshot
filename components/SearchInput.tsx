@@ -1,6 +1,5 @@
 "use client";
 
-import qs from "query-string";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { IoMdClose } from "react-icons/io";
@@ -28,7 +27,7 @@ const SearchInput: React.FC<SearchInputProps> = ({ initialValue = "" }) => {
     if (debouncedValue === lastPushed.current) return;
     lastPushed.current = debouncedValue;
 
-    router.push(qs.stringifyUrl({ url: "/search", query: { title: debouncedValue } }));
+    router.push(`/search?${new URLSearchParams({ title: debouncedValue })}`);
     remember(debouncedValue);
   }, [debouncedValue, router, remember]);
 

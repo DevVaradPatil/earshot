@@ -1,55 +1,128 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useState } from "react";
+import { MdQueueMusic } from "react-icons/md";
 
-import useGetSongById from "@/hooks/useGetSongById";
+import AddToPlaylist from "./AddToPlaylist";
+import LikeButton from "./LikeButton";
+import NowPlaying from "./NowPlaying";
+import {
+  PlayPauseButton,
+  ProgressLine,
+  SeekBar,
+  Transport,
+  VolumeControl,
+} from "./PlayerControls";
+import Queue from "./Queue";
+import useActiveSong from "@/hooks/useActiveSong";
+import { useAudio, usePreload } from "@/hooks/useAudio";
+import useLoadImage from "@/hooks/useLoadImage";
 import useLoadSongUrl from "@/hooks/useLoadSongUrl";
 import useMediaSession from "@/hooks/useMediaSession";
-import useRecordPlay from "@/hooks/useRecordPlay";
 import usePlayer from "@/hooks/usePlayer";
-import PlayerContent from "./PlayerContent";
-import Queue from "./Queue";
+import usePlayerShortcuts from "@/hooks/usePlayerShortcuts";
+import useRecordPlay from "@/hooks/useRecordPlay";
+import { Song } from "@/types";
+
+const TrackInfo: React.FC<{ song: Song }> = ({ song }) => {
+  const artwork = useLoadImage(song);
+  return (
+    <>
+      <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md">
+        <Image
+          src={artwork || "/images/music.png"}
+          alt=""
+          fill
+          sizes="48px"
+          className="object-cover"
+        />
+      </span>
+      <span className="min-w-0 text-left">
+        <span className="block truncate font-medium text-white">{song.title}</span>
+        <span className="block truncate text-sm text-content-muted">{song.author}</span>
+      </span>
+    </>
+  );
+};
 
 const Player = () => {
+  const { song, nextSong } = useActiveSong();
+  const songUrl = useLoadSongUrl(song);
+  const nextUrl = useLoadSongUrl(nextSong);
   const activeId = usePlayer((state) => state.activeId);
-  const { song } = useGetSongById(activeId);
+  const isPlaying = usePlayer((state) => state.isPlaying);
   const [isQueueOpen, setIsQueueOpen] = useState(false);
-
-  const songUrl = useLoadSongUrl(song ?? null);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const toggleQueue = useCallback(() => setIsQueueOpen((open) => !open), []);
   const closeQueue = useCallback(() => setIsQueueOpen(false), []);
 
-  // Lock-screen and hardware media key integration. Lives here rather than in
-  // PlayerContent because PlayerContent is keyed by songUrl and remounts on
-  // every track change.
-  useMediaSession(song ?? null);
+  useAudio(song, songUrl);
+  usePreload(nextUrl);
+  useMediaSession(song);
+  usePlayerShortcuts(song !== null, toggleQueue);
+  // Recorded here, not where a song is picked: this catches auto-advance,
+  // repeat and room changes too. A paused track is not being listened to.
+  useRecordPlay(isPlaying ? activeId : undefined);
 
-  // Recorded here, not in useOnPlay: this catches auto-advance, repeat and
-  // remote room changes, not just tracks the user clicked.
-  useRecordPlay(activeId);
-
-  if (!song || !songUrl || !activeId) {
-    return null;
-  }
+  if (!song) return null;
 
   return (
-    <>
+    <section aria-label="Player" className="relative shrink-0 bg-canvas">
       <Queue isOpen={isQueueOpen} onClose={closeQueue} />
-      <div className="fixed bottom-0 bg-canvas w-full py-2 h-[80px] px-4">
-        {/*
-          Keyed by songUrl on purpose: remounting is what swaps the howler
-          instance, so this is the track-change mechanism, not an accident.
-        */}
-        <PlayerContent
+
+      {/* Phones: a compact bar that opens the full-screen player. */}
+      <div className="md:hidden">
+        <ProgressLine />
+        <div className="flex items-center gap-x-1 px-2 py-2">
+          <button
+            onClick={() => setIsExpanded(true)}
+            aria-label={`Open player: ${song.title} by ${song.author}`}
+            className="flex min-w-0 flex-1 items-center gap-x-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <TrackInfo song={song} />
+          </button>
+          <LikeButton songId={song.id} />
+          <PlayPauseButton />
+        </div>
+        <NowPlaying
           song={song}
-          songUrl={songUrl}
-          isQueueOpen={isQueueOpen}
-          onToggleQueue={toggleQueue}
-          key={songUrl}
+          isOpen={isExpanded}
+          onOpenChange={setIsExpanded}
+          onShowQueue={() => {
+            setIsExpanded(false);
+            setIsQueueOpen(true);
+          }}
         />
       </div>
-    </>
+
+      <div className="hidden grid-cols-[1fr_minmax(0,40rem)_1fr] items-center gap-x-4 px-4 py-2 md:grid">
+        <div className="flex min-w-0 items-center gap-x-3">
+          <TrackInfo song={song} />
+          <LikeButton songId={song.id} />
+        </div>
+        <div className="flex flex-col items-center">
+          <Transport />
+          <SeekBar />
+        </div>
+        <div className="flex items-center justify-end gap-x-1">
+          <button
+            onClick={toggleQueue}
+            aria-label="Queue"
+            aria-expanded={isQueueOpen}
+            title="Queue (Q)"
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              isQueueOpen ? "text-accent" : "text-content-muted hover:text-white"
+            }`}
+          >
+            <MdQueueMusic size={24} aria-hidden="true" />
+          </button>
+          <AddToPlaylist songId={song.id} />
+          <VolumeControl />
+        </div>
+      </div>
+    </section>
   );
 };
 

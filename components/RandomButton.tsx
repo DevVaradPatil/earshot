@@ -13,6 +13,8 @@ interface RandomButtonProps {
 
 const RandomButton: React.FC<RandomButtonProps> = ({ songs }) => {
   const onPlay = useOnPlay(songs);
+  if (songs.length === 0) return null;
+
   const onClick = () => {
     const randomIndex = Math.floor(Math.random() * songs.length);
     onPlay(songs[randomIndex].id);

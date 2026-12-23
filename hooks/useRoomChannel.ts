@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSupabaseClient } from "@/hooks/useSupabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useUser } from "./useUser";
+import usePlayer from "./usePlayer";
+import { getPlaybackPosition } from "@/libs/audio";
+import { logger } from "@/libs/logger";
+import { createRoomSync } from "@/libs/roomSync";
 
 export interface ChatMessage {
   id: number | string;
@@ -27,8 +31,8 @@ export const MAX_CHAT_LENGTH = 2000;
  * the only reason the project needed a second host. Realtime is already part
  * of the Supabase project, so the room feature is preserved in full.
  *
- * - Track changes go over an ephemeral broadcast channel (no persistence
- *   needed — a late joiner does not care what played a minute ago).
+ * - Playback goes over an ephemeral broadcast channel; libs/roomSync.ts
+ *   decides what to send and how to follow. Late joiners ask for it.
  * - Chat is inserted into `public.messages` and arrives via a
  *   postgres_changes subscription, so persistence and delivery are the same
  *   mechanism. RLS enforces `auth.uid() = user_id` on insert, which is what
@@ -39,29 +43,43 @@ const useRoomChannel = (roomCode: string) => {
   const supabase = useSupabaseClient();
   const { user } = useUser();
 
-  const channelRef = useRef<RealtimeChannel | null>(null);
   const [status, setStatus] = useState<RoomStatus>("closed");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [listeners, setListeners] = useState(1);
+  // The room this user has been admitted to. Reads, sends and the private
+  // channel are all checked against that record in the database.
+  const [joinedRoom, setJoinedRoom] = useState<string | null>(null);
+  const userId = user?.id;
+  const isMember = joinedRoom === `${userId}:${roomCode}`;
 
-  const onPlaySong = useRef<((songId: number) => void) | null>(null);
-  const setOnPlaySong = useCallback((handler: (songId: number) => void) => {
-    onPlaySong.current = handler;
-  }, []);
+  // ---- membership --------------------------------------------------------
+  useEffect(() => {
+    if (!roomCode || !userId) return;
+    let cancelled = false;
 
-  const onPlayback = useRef<
-    ((state: { isPlaying: boolean; position: number }) => void) | null
-  >(null);
-  const setOnPlayback = useCallback(
-    (handler: (state: { isPlaying: boolean; position: number }) => void) => {
-      onPlayback.current = handler;
-    },
-    []
-  );
+    (async () => {
+      const { error } = await supabase
+        .from("room_members")
+        .upsert(
+          { room_code: roomCode, user_id: userId },
+          { onConflict: "room_code,user_id", ignoreDuplicates: true }
+        );
+      if (cancelled) return;
+      if (error) {
+        logger.error(error.message, { scope: "useRoomChannel", roomCode });
+        return;
+      }
+      setJoinedRoom(`${userId}:${roomCode}`);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roomCode, userId, supabase]);
 
   // ---- history -----------------------------------------------------------
   useEffect(() => {
-    if (!roomCode || !user) return;
+    if (!isMember) return;
     let cancelled = false;
 
     (async () => {
@@ -69,46 +87,42 @@ const useRoomChannel = (roomCode: string) => {
         .from("messages")
         .select("id, user_id, content, full_name, avatar_url, created_at")
         .eq("room_code", roomCode)
-        .order("created_at", { ascending: true })
+        // Newest first, or the limit would keep the oldest messages.
+        .order("created_at", { ascending: false })
         .limit(HISTORY_LIMIT);
 
       if (!cancelled && !error && data) {
-        setMessages(data as ChatMessage[]);
+        setMessages((data as ChatMessage[]).reverse());
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [roomCode, user, supabase]);
+  }, [roomCode, isMember, supabase]);
 
   // ---- channel -----------------------------------------------------------
   useEffect(() => {
-    if (!roomCode || !user) return;
+    if (!isMember || !userId) return;
 
-    const channel = supabase
+    let stopSync: (() => void) | undefined;
+    const broadcast = (event: string, payload: object) =>
+      channel.send({ type: "broadcast", event, payload });
+
+    const sync = createRoomSync({
+      store: usePlayer,
+      getPosition: getPlaybackPosition,
+      send: (state) => broadcast("STATE", state),
+      requestState: () => broadcast("SYNC_REQUEST", {}),
+    });
+
+    const channel: RealtimeChannel = supabase
       .channel(`room:${roomCode}`, {
-        config: { presence: { key: user.id } },
+        // Keyed per tab: one person may be here on two devices.
+        config: { private: true, presence: { key: crypto.randomUUID() } },
       })
-      .on("broadcast", { event: "PLAY_SONG" }, ({ payload }) => {
-        const songId = payload?.songId;
-        if (songId != null) onPlaySong.current?.(Number(songId));
-      })
-      .on("broadcast", { event: "PLAYBACK" }, ({ payload }) => {
-        if (typeof payload?.isPlaying !== "boolean") return;
-
-        // Compensate for network latency: if the sender was playing, the
-        // track has advanced by however long the message took to arrive.
-        const sentAt = Number(payload.sentAt) || Date.now();
-        const elapsed = payload.isPlaying
-          ? Math.max(0, (Date.now() - sentAt) / 1000)
-          : 0;
-
-        onPlayback.current?.({
-          isPlaying: payload.isPlaying,
-          position: (Number(payload.position) || 0) + elapsed,
-        });
-      })
+      .on("broadcast", { event: "STATE" }, ({ payload }) => sync.receive(payload))
+      .on("broadcast", { event: "SYNC_REQUEST" }, () => sync.answer())
       .on(
         "postgres_changes",
         {
@@ -126,13 +140,17 @@ const useRoomChannel = (roomCode: string) => {
         }
       )
       .on("presence", { event: "sync" }, () => {
-        setListeners(Object.keys(channel.presenceState()).length || 1);
+        const present = Object.values(channel.presenceState<{ user_id: string }>());
+        setListeners(new Set(present.flat().map((p) => p.user_id)).size || 1);
       });
 
     channel.subscribe((state) => {
       if (state === "SUBSCRIBED") {
         setStatus("open");
-        channel.track({ online_at: new Date().toISOString() });
+        channel.track({ user_id: userId });
+        // Also reached after a reconnect, when it asks the room to catch up.
+        stopSync?.();
+        stopSync = sync.start();
       } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT") {
         setStatus("closed");
       } else {
@@ -140,34 +158,16 @@ const useRoomChannel = (roomCode: string) => {
       }
     });
 
-    channelRef.current = channel;
-
     return () => {
-      channelRef.current = null;
+      stopSync?.();
       supabase.removeChannel(channel);
       setStatus("closed");
     };
-  }, [roomCode, user, supabase]);
+    // userId, not user: the session object is replaced on every token refresh,
+    // which would drop and rejoin the room.
+  }, [roomCode, isMember, userId, supabase]);
 
   // ---- actions -----------------------------------------------------------
-  const broadcastSong = useCallback((songId: number) => {
-    const channel = channelRef.current;
-    if (!channel) return false;
-    channel.send({ type: "broadcast", event: "PLAY_SONG", payload: { songId } });
-    return true;
-  }, []);
-
-  const broadcastPlayback = useCallback((isPlaying: boolean, position: number) => {
-    const channel = channelRef.current;
-    if (!channel) return false;
-    channel.send({
-      type: "broadcast",
-      event: "PLAYBACK",
-      payload: { isPlaying, position, sentAt: Date.now() },
-    });
-    return true;
-  }, []);
-
   const sendChat = useCallback(
     async (content: string) => {
       const trimmed = content.trim();
@@ -180,7 +180,6 @@ const useRoomChannel = (roomCode: string) => {
         room_code: roomCode,
         user_id: user.id,
         content: trimmed,
-        email: user.email,
         full_name: user.user_metadata?.full_name ?? null,
         avatar_url: user.user_metadata?.avatar_url ?? null,
       });
@@ -190,16 +189,7 @@ const useRoomChannel = (roomCode: string) => {
     [roomCode, user, supabase]
   );
 
-  return {
-    status,
-    messages,
-    listeners,
-    sendChat,
-    broadcastSong,
-    broadcastPlayback,
-    setOnPlaySong,
-    setOnPlayback,
-  };
+  return { status, messages, listeners, sendChat };
 };
 
 export default useRoomChannel;

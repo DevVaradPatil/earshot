@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { createClient } from "@/libs/supabase/server";
 import { CACHE_TAGS } from "@/libs/cacheTags";
+import { logger } from "@/libs/logger";
 
 /**
  * Server Actions for every write the app performs.
@@ -26,6 +27,16 @@ export interface ActionError {
 }
 
 const failed = (message: string): ActionError => ({ error: message });
+
+/** Logs the database's own message and gives the user a readable one. */
+const dbFailed = (
+  scope: string,
+  error: { message: string; code?: string } | null,
+  message = "Something went wrong. Please try again."
+): ActionError => {
+  logger.error(error?.message ?? "No row returned", { scope, code: error?.code });
+  return failed(message);
+};
 
 /** Resolves the caller's verified user, or an error to return. */
 const requireUser = async () => {
@@ -63,14 +74,14 @@ export const toggleLike = async (
       .delete()
       .eq("user_id", user.id)
       .eq("song_id", songId);
-    if (error) return failed(error.message);
+    if (error) return dbFailed("toggleLike", error);
     return { liked: false };
   }
 
   const { error } = await supabase
     .from("liked_songs")
     .insert({ user_id: user.id, song_id: songId });
-  if (error) return failed(error.message);
+  if (error) return dbFailed("toggleLike", error);
   return { liked: true };
 };
 
@@ -114,7 +125,7 @@ export const togglePlaylistSong = async (
       .delete()
       .eq("playlist_id", playlistId)
       .eq("song_id", songId);
-    if (error) return failed(error.message);
+    if (error) return dbFailed("togglePlaylistSong", error);
     return { added: false };
   }
 
@@ -131,7 +142,7 @@ export const togglePlaylistSong = async (
     song_id: songId,
     position: (last?.position ?? -1) + 1,
   });
-  if (error) return failed(error.message);
+  if (error) return dbFailed("togglePlaylistSong", error);
   return { added: true };
 };
 
@@ -166,7 +177,7 @@ export const createPlaylist = async (
     .select("id")
     .single();
 
-  if (error || !data) return failed(error?.message ?? "Could not create playlist.");
+  if (error || !data) return dbFailed("createPlaylist", error);
   return { id: data.id };
 };
 
@@ -186,6 +197,14 @@ export const createSong = async (
   const { supabase, user } = await requireUser();
   if (!user) return failed("You must be signed in.");
 
+  const ownFolder = `${user.id}/`;
+  if (
+    !parsed.data.songPath.startsWith(ownFolder) ||
+    !parsed.data.imagePath.startsWith(ownFolder)
+  ) {
+    return failed("Invalid file.");
+  }
+
   const { data, error } = await supabase
     .from("songs")
     .insert({
@@ -198,7 +217,14 @@ export const createSong = async (
     .select("id")
     .single();
 
-  if (error || !data) return failed(error?.message ?? "Could not save song.");
+  if (error || !data) {
+    // 42501: refused by row security, which requires an active subscription.
+    return dbFailed(
+      "createSong",
+      error,
+      error?.code === "42501" ? "Uploading needs an active subscription." : undefined
+    );
+  }
 
   // The catalog is cached across every visitor, so the upload has to bust it.
   updateTag(CACHE_TAGS.songs);
@@ -230,13 +256,13 @@ export const toggleFollow = async (
       .delete()
       .eq("user_id", user.id)
       .eq("artist_id", artistId);
-    if (error) return failed(error.message);
+    if (error) return dbFailed("toggleFollow", error);
     return { following: false };
   }
 
   const { error } = await supabase
     .from("follows")
     .insert({ user_id: user.id, artist_id: artistId });
-  if (error) return failed(error.message);
+  if (error) return dbFailed("toggleFollow", error);
   return { following: true };
 };

@@ -16,6 +16,10 @@ const PlaylistContent: React.FC<PlaylistContentProps> = ({ songs }) => {
     onPlay(songs[0].id);
   };
 
+  if (songs.length === 0) {
+    return <p className="w-full px-6 py-3 text-content-muted">No songs in playlist</p>;
+  }
+
   return (
     <>
       <div className="px-3 md:px-6 py-3 flex w-full justify-start items-center">
@@ -29,25 +33,19 @@ const PlaylistContent: React.FC<PlaylistContentProps> = ({ songs }) => {
         <p className="ml-3 text-lg font-semibold">Listen to this playlist</p>
       </div>
       <div className="px-6">
-        {songs.length === 0 ? (
-          <p className="flex flex-col gap-y-2 w-full px-3 md:px-6 text-content-muted">
-            No songs in playlist
-          </p>
-        ) : (
-          songs.map((song, index) => (
-            <div key={song.id} className="flex items-center gap-x-4 w-full">
-              <div className="flex-1">
-                <MediaItem
-                  onClick={(id: number) => onPlay(id)}
-                  data={song}
-                  inPlayer={false}
-                  index={index}
-                />
-              </div>
-              <LikeButton songId={song.id} />
+        {songs.map((song, index) => (
+          <div key={song.id} className="flex items-center gap-x-4 w-full">
+            <div className="flex-1">
+              <MediaItem
+                onClick={(id: number) => onPlay(id)}
+                data={song}
+                inPlayer={false}
+                index={index}
+              />
             </div>
-          ))
-        )}
+            <LikeButton songId={song.id} />
+          </div>
+        ))}
       </div>
     </>
   );

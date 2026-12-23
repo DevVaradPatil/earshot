@@ -8,7 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev          # Next.js dev server on :3000
 npm run build        # production build
 npm start            # serve the production build
-npm run lint         # next lint + jsx-a11y
+npm run lint         # eslint + jsx-a11y
+npm test             # vitest, including the database rules
 npm run typecheck    # tsc --noEmit
 npm run format       # prettier --write .
 npm run format:check # prettier --check . (CI gate)
@@ -18,9 +19,16 @@ Everything runs on Vercel — there is no second host and no separate process to
 start. CI (`.github/workflows/ci.yml`) gates on typecheck, lint, format, build,
 and `npm audit --omit=dev --audit-level=high`.
 
-There is still no test suite or test runner. Migrations live in
-`supabase/migrations/`; several are written but **not yet applied** — check
-`IMPROVEMENT_PLAN.md` before assuming the live schema matches them.
+`test/db/policies.test.ts` runs every migration against an in-process Postgres
+and checks who can read and write what. Extend it with any policy change.
+Migrations live in `supabase/migrations/` and are pasted into the Supabase SQL
+editor by hand; `supabase/README.md` tracks which are applied.
+
+Never create policies in the dashboard. Postgres allows a row if _any_ policy
+allows it, so a stray permissive one silently defeats the rest.
+
+`npm run format` also rewrites untracked local folders. To format only project
+files, pass the output of `git ls-files` to prettier.
 
 ## Environment
 
@@ -31,11 +39,11 @@ key and which are server-only. See `IMPROVEMENT_PLAN.md` §3.0 for the history:
 `next.config.js` derives the Supabase image hostname from
 `NEXT_PUBLIC_SUPABASE_URL` via `remotePatterns`, so pointing at a different
 project no longer needs a code edit. It also sets the security headers,
-including a **report-only** CSP that has not yet been promoted to enforcing.
+including an enforced CSP: a new third-party origin must be added there.
 
 ## Architecture
 
-Next.js 13.5 App Router, TypeScript, `@/*` aliased to the repo root.
+Next.js 16 App Router, TypeScript, `@/*` aliased to the repo root.
 
 ### Composition root
 
@@ -43,7 +51,7 @@ Next.js 13.5 App Router, TypeScript, `@/*` aliased to the repo root.
 
 `ToasterProvider` → `SupabaseProvider` (`SessionContextProvider` with a browser client) → `UserProvider` (`MyUserContextProvider` from `hooks/useUser.tsx`) → `ModalProvider` + `Sidebar` (wraps all page content) + `Player`.
 
-`ModalProvider` mounts every modal globally behind a hydration guard; modals are opened from anywhere through Zustand toggle hooks (`useAuthModel`, `useUploadModal`, `useSubscribeModal`, `usePlaylistModal`). `useUser` layers Supabase `users` + active `subscriptions` rows on top of the Supabase session and throws if used outside its provider. `middleware.ts` exists solely to refresh the auth session cookie.
+`ModalProvider` mounts every modal globally behind a hydration guard; modals are opened from anywhere through Zustand toggle hooks (`useAuthModel`, `useUploadModal`, `useSubscribeModal`, `usePlaylistModal`). `useUser` layers Supabase `users` + active `subscriptions` rows on top of the Supabase session and throws if used outside its provider. `proxy.ts` (Next 16's name for middleware) exists solely to refresh the auth session cookie.
 
 ### Data access
 
@@ -64,17 +72,22 @@ Playlists keep membership in a `song_ids` array column, mutated read-modify-writ
 
 ### Playback
 
-`hooks/usePlayer.ts` is a Zustand store holding only `ids` (the queue),
-`activeId`, `isPlaying`, and `volume`. There is no audio element in the store.
+`hooks/usePlayer.ts` is a Zustand store holding what _should_ be happening: the
+queue, `activeId`, `isPlaying`, volume, and `pendingSeek`. **Always subscribe
+with a selector** — `usePlayer((s) => s.activeId)`, never `usePlayer()`.
 
-**Always subscribe with a selector** — `usePlayer((s) => s.activeId)`, never
-`usePlayer()`. Playback position is deliberately _not_ in this store; it ticks
-every 500ms and lives in `PlayerContent` local state. Putting it back would
-re-render every subscriber twice a second.
+`libs/audio.ts` owns the one `<audio>` element, outside React.
+`hooks/useAudio.ts` makes it follow the store, in a single effect because order
+matters: load, seek, play. Never touch the element from a component; call a
+store action. Position is not in the store; read it with `usePlaybackClock`,
+low in the tree.
 
-`components/Player.tsx` resolves `activeId` → song row → public URL, then renders `PlayerContent` **keyed by `songUrl`**. Switching tracks therefore remounts `PlayerContent` and its `use-sound` (howler) instance — this remount _is_ the track-change mechanism, so preserve the `key` when editing. Position is polled from howler every 500ms into the store.
+Anything that starts a track goes through `start` in the store, which rewinds
+when the track is already active. Without that, repeat-one is silent.
 
-`hooks/useOnPlay.ts` is the single entry point for starting playback from any list: it opens the auth modal when signed out, then sets `activeId` plus the full list as the queue. The subscription gate in it is commented out, so premium gating is currently inactive even though Stripe checkout works.
+`hooks/useActiveSong.ts` resolves `activeId` to a row and fetches the next one
+ahead. `hooks/useOnPlay.ts` is the entry point for playing from any list.
+Listening needs no account.
 
 ### Stripe
 
@@ -89,8 +102,13 @@ feature did not need one.
 `hooks/useRoomChannel.ts` is the whole implementation. It opens one Supabase
 Realtime channel per room (`room:<CODE>`) carrying three things:
 
-- **`broadcast`** on the `PLAY_SONG` event for track changes — ephemeral, since
-  a late joiner does not need history.
+The channel is **private**. Joining inserts a `room_members` row, and the
+policies on `realtime.messages` and `messages` check it.
+
+- **`broadcast`** of `STATE` and `SYNC_REQUEST`. `libs/roomSync.ts` decides what
+  to send and how to follow: every change sends the complete playback state,
+  including the queue, and there is no host. It is independent of Supabase, so
+  `libs/roomSync.test.ts` runs several simulated listeners against each other.
 - **`postgres_changes`** on `INSERT` into `messages` filtered by `room_code`,
   so chat persistence and delivery are the same mechanism. `messages.user_id`
   plus an RLS `with check (auth.uid() = user_id)` is what prevents the
@@ -102,8 +120,7 @@ Realtime channel per room (`room:<CODE>`) carrying three things:
 stops arriving. Retention is a `pg_cron` job, not application code.
 
 `app/room/[id]/page.tsx` owns the channel and passes messages down to
-`Chat.tsx`, which is presentational. `lastSyncedId` guards against echoing a
-received track straight back out.
+`Chat.tsx`, which is presentational.
 
 ## Conventions
 

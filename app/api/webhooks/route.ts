@@ -32,12 +32,17 @@ export async function POST(request: Request) {
     process.env.STRIPE_WEBHOOK_SECRET_LIVE ?? process.env.STRIPE_WEBHOOK_SECRET;
   let event: Stripe.Event;
 
+  if (!webhookSecret) {
+    logger.error("Webhook secret is not configured", { scope: "stripe-webhook" });
+    return new NextResponse("Webhook not configured", { status: 500 });
+  }
+  if (!sig) return new NextResponse("Missing signature", { status: 400 });
+
   try {
-    if (!sig || !webhookSecret) return;
     event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
-  } catch (err: any) {
+  } catch (err) {
     logger.error("Signature verification failed", { scope: "stripe-webhook" }, err);
-    return new NextResponse(`Webhook Error: ${err.message}`, { status: 400 });
+    return new NextResponse("Invalid signature", { status: 400 });
   }
 
   if (relevantEvents.has(event.type)) {

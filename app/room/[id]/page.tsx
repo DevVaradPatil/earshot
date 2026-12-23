@@ -2,52 +2,32 @@
 import { useUser } from "@/hooks/useUser";
 import useAuthModal from "@/hooks/useAuthModel";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Song } from "@/types";
 import SearchContent from "@/app/search/components/SearchContent";
 import debounce from "lodash.debounce";
+import Button from "@/components/Button";
+import Input from "@/components/Input";
 import Chat from "./components/Chat";
 import usePlayer from "@/hooks/usePlayer";
-import { getPlaybackPosition } from "@/libs/playbackClock";
 import useRoomChannel from "@/hooks/useRoomChannel";
 
 const Room = () => {
   const pathname = usePathname();
   const roomCode = (pathname!.split("/").pop() || "").toUpperCase();
-  const { user } = useUser();
-  const authModal = useAuthModal();
+  const { user, isLoading } = useUser();
+  const openAuth = useAuthModal((state) => state.onOpen);
   const [activeTab, setActiveTab] = useState<"songs" | "chat">("songs");
   const [songs, setSongs] = useState<Song[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const activeId = usePlayer((state) => state.activeId);
-  const isPlaying = usePlayer((state) => state.isPlaying);
-  const setId = usePlayer((state) => state.setId);
-  const setIds = usePlayer((state) => state.setIds);
+  const isBlocked = usePlayer((state) => state.isBlocked);
   const setIsPlaying = usePlayer((state) => state.setIsPlaying);
-  const requestSeek = usePlayer((state) => state.requestSeek);
-
-  const {
-    status,
-    messages,
-    listeners,
-    sendChat,
-    broadcastSong,
-    broadcastPlayback,
-    setOnPlaySong,
-    setOnPlayback,
-  } = useRoomChannel(roomCode);
-
-  // Guards against echoing a track back out after receiving it.
-  const lastSyncedId = useRef<number | undefined>(activeId);
-  // Same guard for play/pause: applying a remote state change must not
-  // immediately rebroadcast it and ping-pong around the room.
-  const isApplyingRemote = useRef(false);
-  const lastSentIsPlaying = useRef<boolean | null>(null);
+  const { status, messages, listeners, sendChat } = useRoomChannel(roomCode);
 
   useEffect(() => {
-    if (!user) authModal.onOpen();
-  }, [user, authModal]);
+    if (!user && !isLoading) openAuth();
+  }, [user, isLoading, openAuth]);
 
   const debouncedSearch = useMemo(
     () =>
@@ -75,45 +55,20 @@ const Room = () => {
     };
   }, [searchQuery, debouncedSearch]);
 
-  useEffect(() => {
-    setOnPlaySong((songId) => {
-      lastSyncedId.current = songId;
-      setId(songId);
-      setIds([songId]);
-    });
-  }, [setOnPlaySong, setId, setIds]);
-
-  useEffect(() => {
-    if (!activeId || activeId === lastSyncedId.current) return;
-    lastSyncedId.current = activeId;
-    broadcastSong(activeId);
-  }, [activeId, broadcastSong]);
-
-  useEffect(() => {
-    setOnPlayback(({ isPlaying: remotePlaying, position }) => {
-      isApplyingRemote.current = true;
-      lastSentIsPlaying.current = remotePlaying;
-      requestSeek(position);
-      setIsPlaying(remotePlaying);
-      // Released after the state settles, so the effect below sees the flag.
-      setTimeout(() => {
-        isApplyingRemote.current = false;
-      }, 0);
-    });
-  }, [setOnPlayback, requestSeek, setIsPlaying]);
-
-  useEffect(() => {
-    if (!activeId) return;
-    if (isApplyingRemote.current) return;
-    if (lastSentIsPlaying.current === isPlaying) return;
-
-    lastSentIsPlaying.current = isPlaying;
-    // Position is read from the non-reactive clock rather than the store, so
-    // the player does not have to publish a value that ticks twice a second.
-    broadcastPlayback(isPlaying, getPlaybackPosition());
-  }, [isPlaying, activeId, broadcastPlayback]);
-
-  if (!user) return null;
+  if (!user) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-y-4 rounded-lg bg-surface p-6 text-center">
+        {!isLoading && (
+          <>
+            <p className="text-content-muted">Log in to join room {roomCode}.</p>
+            <Button onClick={openAuth} className="w-fit px-8">
+              Log in
+            </Button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   const statusLabel =
     status === "open"
@@ -123,27 +78,35 @@ const Room = () => {
         : "Disconnected";
 
   return (
-    <div className="bg-surface rounded-lg p-2 flex flex-col justify-start items-center md:p-6 h-full w-full overflow-hidden relative">
-      <div className="absolute top-2 right-2 flex items-center gap-x-2 text-white/60 z-50 text-sm">
-        <span
-          className={`h-2 w-2 rounded-full ${
-            status === "open"
-              ? "bg-accent"
-              : status === "connecting"
-                ? "bg-yellow-500"
-                : "bg-red-500"
-          }`}
-          aria-hidden="true"
-        />
-        <span className="sr-only" role="status">
+    <div className="flex h-full w-full flex-col gap-y-4 overflow-hidden rounded-lg bg-surface p-4 md:p-6">
+      <header className="flex items-center justify-between gap-x-4">
+        <h1 className="text-xl font-bold">
+          Room <span className="font-mono tracking-widest">{roomCode}</span>
+        </h1>
+        <p
+          role="status"
+          className="flex items-center gap-x-2 text-sm text-content-muted"
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              status === "open"
+                ? "bg-accent"
+                : status === "connecting"
+                  ? "bg-yellow-500"
+                  : "bg-red-500"
+            }`}
+            aria-hidden="true"
+          />
           {statusLabel}
-        </span>
-        <span aria-hidden="true">{listeners}</span>
-        <span className="font-mono tracking-widest">{roomCode}</span>
-      </div>
+        </p>
+      </header>
+
+      {isBlocked && (
+        <Button onClick={() => setIsPlaying(true)}>Tap to listen along</Button>
+      )}
 
       <div
-        className="flex fixed top-5 my-2 z-20 w-[90%] max-w-xl overflow-hidden bg-black rounded-full justify-evenly items-center"
+        className="flex shrink-0 overflow-hidden rounded-full bg-black"
         role="tablist"
         aria-label="Room sections"
       >
@@ -154,7 +117,7 @@ const Room = () => {
             aria-selected={activeTab === tab}
             aria-controls={`room-panel-${tab}`}
             onClick={() => setActiveTab(tab)}
-            className={`w-full py-3 flex items-center px-5 justify-center capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+            className={`flex-1 rounded-full py-3 capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
               activeTab === tab ? "bg-surface-hover" : ""
             }`}
           >
@@ -163,32 +126,31 @@ const Room = () => {
         ))}
       </div>
 
-      <div className="flex flex-col pt-[8vh] w-full h-full">
-        {activeTab === "songs" && (
-          <div
-            id="room-panel-songs"
-            role="tabpanel"
-            className="flex flex-col w-full px-5"
-          >
-            <label htmlFor="room-song-search" className="sr-only">
-              Search for songs
-            </label>
-            <input
-              id="room-song-search"
-              className="flex w-full rounded-md bg-surface-hover border border-transparent px-3 py-3 text-sm placeholder:text-content-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent mb-10"
-              placeholder="Search for songs"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <SearchContent songs={songs} artists={[]} query={searchQuery} />
-          </div>
-        )}
-        {activeTab === "chat" && (
-          <div id="room-panel-chat" role="tabpanel" className="h-full w-full">
-            <Chat messages={messages} sendChat={sendChat} />
-          </div>
-        )}
-      </div>
+      {activeTab === "songs" && (
+        <div
+          id="room-panel-songs"
+          role="tabpanel"
+          className="flex min-h-0 flex-1 flex-col gap-y-4 overflow-y-auto"
+        >
+          <label htmlFor="room-song-search" className="sr-only">
+            Search for songs
+          </label>
+          <Input
+            id="room-song-search"
+            type="search"
+            className="shrink-0"
+            placeholder="Search for songs"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <SearchContent songs={songs} artists={[]} query={searchQuery} />
+        </div>
+      )}
+      {activeTab === "chat" && (
+        <div id="room-panel-chat" role="tabpanel" className="min-h-0 flex-1">
+          <Chat messages={messages} sendChat={sendChat} />
+        </div>
+      )}
     </div>
   );
 };
