@@ -10,10 +10,12 @@ interface CoverProps {
   /** How wide it is drawn, so the browser fetches the right size. */
   sizes: string;
   className?: string;
+  /** For covers that are on screen first, which should not wait their turn. */
+  eager?: boolean;
 }
 
 /** Square artwork. Decorative: the title is always written next to it. */
-const Cover: React.FC<CoverProps> = ({ item, sizes, className }) => {
+const Cover: React.FC<CoverProps> = ({ item, sizes, className, eager }) => {
   const url = useLoadImage(item);
   return (
     <span
@@ -27,6 +29,8 @@ const Cover: React.FC<CoverProps> = ({ item, sizes, className }) => {
         alt=""
         fill
         sizes={sizes}
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : "auto"}
         className="object-cover"
       />
     </span>

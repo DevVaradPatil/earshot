@@ -123,8 +123,8 @@ const ExploreContent: React.FC<ExploreContentProps> = ({ firstPage, sort, genre 
         </p>
       ) : (
         <CardGrid>
-          {songs.map((song) => (
-            <SongItem key={song.id} data={song} onClick={onPlay} />
+          {songs.map((song, index) => (
+            <SongItem key={song.id} data={song} onClick={onPlay} eager={index < 2} />
           ))}
         </CardGrid>
       )}

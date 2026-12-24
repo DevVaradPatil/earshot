@@ -11,10 +11,11 @@ export const CARD_SIZES = "(max-width: 640px) 50vw, (max-width: 1280px) 30vw, 12
 interface SongItemProps {
   data: Song;
   onClick: (id: number) => void;
+  eager?: boolean;
 }
 
 /** A song as a cover in a grid. */
-const SongItem: React.FC<SongItemProps> = ({ data, onClick }) => {
+const SongItem: React.FC<SongItemProps> = ({ data, onClick, eager }) => {
   const isActive = usePlayer((state) => state.activeId === data.id);
 
   return (
@@ -27,7 +28,7 @@ const SongItem: React.FC<SongItemProps> = ({ data, onClick }) => {
         className="group block w-full rounded-md text-left"
       >
         <span className="relative block">
-          <Cover item={data} sizes={CARD_SIZES} />
+          <Cover item={data} sizes={CARD_SIZES} eager={eager} />
           <span
             aria-hidden="true"
             className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-full bg-sun text-on-sun opacity-0 shadow-md transition group-hover:opacity-100 group-focus-visible:opacity-100"
