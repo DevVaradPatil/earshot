@@ -3,7 +3,7 @@
 Listen to music together. Start a room, share its code, and everyone in it hears the
 same song at the same time.
 
-**[Open the live site](https://spotify-2-o.vercel.app)**. Listening needs no account.
+**[Open the live site](https://earshot-music.vercel.app)**. Listening needs no account.
 
 ![The Earshot home page](docs/home.webp)
 
@@ -96,4 +96,4 @@ database and music host.
 
 The code is under the [MIT licence](LICENSE). The music is not part of it: every song
 keeps the licence of its artist, listed on the
-[credits page](https://spotify-2-o.vercel.app/credits).
+[credits page](https://earshot-music.vercel.app/credits).

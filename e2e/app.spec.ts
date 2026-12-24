@@ -132,6 +132,23 @@ test("search engines and link previews get what they need", async ({
   expect(await meta("image")).toContain("opengraph-image");
 });
 
+test("the old address leads to the same page on the new one", async ({ request }) => {
+  const visit = (path: string, method = "GET") =>
+    request.fetch(path, {
+      method,
+      headers: { host: "spotify-2-o.vercel.app" },
+      maxRedirects: 0,
+    });
+  for (const path of ["/", "/room/K7QX2M?code=abc", "/artist/grandbrother"]) {
+    const response = await visit(path);
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toBe(`https://earshot-music.vercel.app${path}`);
+  }
+  // These callers do not follow redirects. 400 means Stripe reached the handler.
+  expect((await visit("/api/health")).status()).toBe(200);
+  expect((await visit("/api/webhooks", "POST")).status()).toBe(400);
+});
+
 test("the health check covers the database and the music", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.status()).toBe(200);
