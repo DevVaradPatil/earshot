@@ -53,7 +53,7 @@ const nextConfig = {
   images: {
     remotePatterns: [
       { protocol: "https", hostname: supabaseHost },
-      { protocol: "https", hostname: new URL(mediaUrl).hostname },
+      new URL(`${mediaUrl}/**`),
       { protocol: "https", hostname: "vitals.vercel-insights.com" },
       // OAuth avatars (Google / GitHub) are rendered via next/image.
       { protocol: "https", hostname: "lh3.googleusercontent.com" },

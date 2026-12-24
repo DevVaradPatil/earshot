@@ -3,7 +3,9 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 
+import Visualizer from "./Visualizer";
 import usePlayer from "@/hooks/usePlayer";
+import type { Reaction } from "@/libs/reactions";
 
 export interface RingPerson {
   id: string;
@@ -13,6 +15,15 @@ export interface RingPerson {
 const MAX_SHOWN = 8;
 const WAVE_DELAYS = ["0s", "1.2s", "2.4s"];
 
+/** Where somebody sits, evenly spaced and starting at the top. */
+const seat = (index: number, count: number) => {
+  const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
+  return {
+    left: `${50 + 41 * Math.cos(angle)}%`,
+    top: `${50 + 41 * Math.sin(angle)}%`,
+  };
+};
+
 /**
  * Earshot's one signature: sound spreading out, and who can hear it. The
  * listeners sit evenly around whatever is in the middle, and make room when
@@ -20,9 +31,12 @@ const WAVE_DELAYS = ["0s", "1.2s", "2.4s"];
  */
 const Rings: React.FC<{
   people?: RingPerson[];
+  reactions?: Reaction[];
+  /** Draw the music around the middle. */
+  visualize?: boolean;
   children?: React.ReactNode;
   className?: string;
-}> = ({ people = [], children, className = "" }) => {
+}> = ({ people = [], reactions = [], visualize, children, className = "" }) => {
   const isPlaying = usePlayer((state) => state.isPlaying);
   const shown = people.slice(0, MAX_SHOWN);
 
@@ -46,17 +60,14 @@ const Rings: React.FC<{
           className="absolute inset-0 animate-ripple rounded-full border-4 border-sun"
         />
       </span>
+      {visualize && <Visualizer />}
       <div className="absolute inset-[31%] rounded-full bg-sun p-[3%] text-on-sun">
         {children}
       </div>
       <ul aria-label="Listening now" hidden={shown.length === 0}>
         <AnimatePresence>
           {shown.map((person, index) => {
-            const angle = (index / shown.length) * 2 * Math.PI - Math.PI / 2;
-            const place = {
-              left: `${50 + 41 * Math.cos(angle)}%`,
-              top: `${50 + 41 * Math.sin(angle)}%`,
-            };
+            const place = seat(index, shown.length);
             return (
               <m.li
                 key={person.id}
@@ -81,6 +92,23 @@ const Rings: React.FC<{
           })}
         </AnimatePresence>
       </ul>
+      <span aria-hidden="true">
+        {reactions.map(({ key, emoji, userId }) => {
+          const index = shown.findIndex((person) => person.id === userId);
+          return (
+            <span
+              key={key}
+              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 animate-float text-3xl"
+              // From the middle, for somebody there was no seat for.
+              style={
+                index < 0 ? { left: "50%", top: "50%" } : seat(index, shown.length)
+              }
+            >
+              {emoji}
+            </span>
+          );
+        })}
+      </span>
     </div>
   );
 };

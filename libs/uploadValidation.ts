@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { GENRES } from "./genres";
+
 export const MAX_AUDIO_BYTES = 20 * 1024 * 1024; // 20 MB
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -39,6 +41,12 @@ export const buildObjectKey = (userId: string, title: string, file: File): strin
   return `${userId}/${slugify(title)}-${crypto.randomUUID()}.${ext}`;
 };
 
+/** The file in a form field, or undefined when none was chosen. */
+export const chosenFile = (form: FormData, name: string) => {
+  const file = form.get(name);
+  return file instanceof File && file.size > 0 ? file : undefined;
+};
+
 export const validateFile = (
   file: File | undefined,
   kind: "audio" | "image"
@@ -60,12 +68,36 @@ export const validateFile = (
   return null;
 };
 
+/** The form fields, checked in the browser and again by the server actions. */
 export const songFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(120),
-  author: z.string().trim().min(1, "Author is required").max(120),
+  author: z.string().trim().min(1, "Artist is required").max(120),
+  // The form sends an empty string for "none of these".
+  genre: z
+    .enum(GENRES)
+    .or(z.literal("").transform(() => null))
+    .nullish()
+    .transform((genre) => genre ?? null),
 });
 
 export const playlistFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
   desc: z.string().trim().max(500).default(""),
 });
+
+/** Whole seconds, or null if this browser cannot tell. */
+export const readDuration = (file: File): Promise<number | null> =>
+  new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    const finish = () => {
+      URL.revokeObjectURL(url);
+      const { duration } = audio;
+      resolve(Number.isFinite(duration) && duration >= 1 ? Math.round(duration) : null);
+    };
+    audio.preload = "metadata";
+    audio.onloadedmetadata = finish;
+    audio.onerror = finish;
+    setTimeout(finish, 5_000);
+    audio.src = url;
+  });

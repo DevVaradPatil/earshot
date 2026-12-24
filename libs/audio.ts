@@ -10,6 +10,9 @@ let element: HTMLAudioElement | undefined;
 export const getAudio = (): HTMLAudioElement => {
   if (!element) {
     element = new Audio();
+    // The visualiser may only read sound that was asked for this way. Both
+    // hosts must answer with Access-Control-Allow-Origin, or nothing plays.
+    element.crossOrigin = "anonymous";
     // A restored queue should not download a whole track before anyone
     // presses play.
     element.preload = "metadata";

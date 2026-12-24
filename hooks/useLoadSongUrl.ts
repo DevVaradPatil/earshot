@@ -15,7 +15,9 @@ const useLoadSongUrl = (song: Song | null) => {
   }
 
   const libraryUrl = getLibraryUrl(song.song_path);
-  if (libraryUrl) return libraryUrl;
+  // Browsers keep songs for a year, and copies from before the host allowed
+  // reading them would refuse to play. The query makes them fetch once more.
+  if (libraryUrl) return `${libraryUrl}?cors`;
 
   const { data: songData } = supabaseClient.storage
     .from("songs")

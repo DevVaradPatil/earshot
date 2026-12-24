@@ -10,7 +10,11 @@ import usePlayer from "@/hooks/usePlayer";
 import { Song } from "@/types";
 
 /** Songs as a list. Playing one queues the rest. */
-const TrackList: React.FC<{ songs: Song[] }> = ({ songs }) => {
+const TrackList: React.FC<{
+  songs: Song[];
+  /** Extra buttons at the end of a row. */
+  rowActions?: (song: Song) => React.ReactNode;
+}> = ({ songs, rowActions }) => {
   const onPlay = useOnPlay(songs);
   return (
     <ul className="-mx-2">
@@ -18,6 +22,7 @@ const TrackList: React.FC<{ songs: Song[] }> = ({ songs }) => {
         <li key={song.id} className="flex items-center gap-x-1">
           <MediaItem data={song} onClick={onPlay} />
           <LikeButton songId={song.id} />
+          {rowActions?.(song)}
         </li>
       ))}
     </ul>

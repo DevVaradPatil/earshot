@@ -1,136 +1,118 @@
 "use client";
 
-import React, { useState } from "react";
-import Modal from "./Modal";
-import { Field } from "./Input";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import toast from "react-hot-toast";
+
 import Button from "./Button";
+import { Field } from "./Input";
+import Modal from "./Modal";
+import { savePlaylist } from "@/actions/mutations";
+import usePlaylistModal from "@/hooks/usePlaylistModal";
+import { useSupabaseClient } from "@/hooks/useSupabase";
+import { useUser } from "@/hooks/useUser";
 import {
+  ALLOWED_IMAGE_TYPES,
   buildObjectKey,
+  chosenFile,
   playlistFormSchema,
   validateFile,
 } from "@/libs/uploadValidation";
-import usePlaylistModal from "@/hooks/usePlaylistModal";
-import { useUser } from "@/hooks/useUser";
-import { useSupabaseClient } from "@/hooks/useSupabase";
-import { useRouter } from "next/navigation";
-import { createPlaylist } from "@/actions/mutations";
-import { FieldValues, SubmitHandler, useForm } from "react-hook-form";
-import toast from "react-hot-toast";
 
+/** Makes a playlist, or edits the one it was opened with. */
 const PlaylistModal = () => {
-  const [isLoading, setIsLoading] = useState(false);
-  const playlistModal = usePlaylistModal();
+  const { isOpen, playlist, onClose } = usePlaylistModal();
   const { user } = useUser();
-  const supabaseClient = useSupabaseClient();
+  const supabase = useSupabaseClient();
   const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
 
-  const { register, handleSubmit, reset } = useForm<FieldValues>({
-    defaultValues: {
-      author: "",
-      title: "",
-    },
-  });
-  const onChange = (open: boolean) => {
-    if (!open) {
-      reset();
-      playlistModal.onClose();
-    }
-  };
-  const onSubmit: SubmitHandler<FieldValues> = async (values) => {
-    try {
-      setIsLoading(true);
+  const save = async (form: FormData): Promise<{ id: number } | { error: string }> => {
+    if (!user) return { error: "Log in to make a playlist." };
+    const fields = playlistFormSchema.safeParse(Object.fromEntries(form));
+    if (!fields.success) return { error: fields.error.issues[0].message };
 
-      if (!user) {
-        setIsLoading(false);
-        return toast.error("You must be signed in to create a playlist.");
-      }
-
-      const fields = playlistFormSchema.safeParse({
-        name: values.name,
-        desc: values.desc,
-      });
-      if (!fields.success) {
-        setIsLoading(false);
-        return toast.error(fields.error.issues[0].message);
-      }
-
-      const imageFile = values.image?.[0] as File | undefined;
-      const imageProblem = validateFile(imageFile, "image");
-      if (imageProblem) {
-        setIsLoading(false);
-        return toast.error(imageProblem);
-      }
-
-      const { data: imageData, error: imageError } = await supabaseClient.storage
+    let imagePath: string | undefined;
+    const imageFile = chosenFile(form, "image");
+    if (imageFile) {
+      const problem = validateFile(imageFile, "image");
+      if (problem) return { error: problem };
+      imagePath = buildObjectKey(user.id, fields.data.name, imageFile);
+      const { error } = await supabase.storage
         .from("images")
-        // Previously interpolated `values.title`, a field this form does not
-        // have, so every cover was uploaded as `image-undefined-<id>`.
-        .upload(buildObjectKey(user.id, fields.data.name, imageFile!), imageFile!, {
-          cacheControl: "3600",
-          upsert: false,
-        });
-
-      if (imageError) {
-        setIsLoading(false);
-        return toast.error("Failed image upload!");
-      }
-
-      // Only the metadata goes through the server action; the cover is
-      // already in storage. song_ids is no longer written here — the action
-      // owns that, and membership lives in playlist_songs.
-      const result = await createPlaylist({
-        name: fields.data.name,
-        desc: fields.data.desc,
-        imagePath: imageData.path,
-      });
-
-      if ("error" in result) {
-        setIsLoading(false);
-        return toast.error(result.error);
-      }
-
-      router.refresh();
-      setIsLoading(false);
-      toast.success("Playlist created");
-      reset();
-      playlistModal.onClose();
-    } catch (error) {
-      toast.error("Something went wrong!");
-    } finally {
-      setIsLoading(false);
+        .upload(imagePath, imageFile);
+      if (error) return { error: "The cover could not be uploaded. Please try again." };
     }
+
+    return savePlaylist({
+      ...fields.data,
+      id: playlist?.id,
+      isPublic: form.has("public"),
+      imagePath,
+    });
+  };
+
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setIsLoading(true);
+    const result = await save(form).catch(() => ({
+      error: "Something went wrong. Please try again.",
+    }));
+    setIsLoading(false);
+    if ("error" in result) return toast.error(result.error);
+
+    toast.success(playlist ? "Playlist saved" : "Playlist created");
+    onClose();
+    if (playlist) router.refresh();
+    else router.push(`/playlist/${result.id}`);
   };
 
   return (
     <Modal
-      title="New playlist"
-      description="Give it a name and a cover."
-      isOpen={playlistModal.isOpen}
-      onChange={onChange}
+      title={playlist ? "Edit playlist" : "New playlist"}
+      description="Only the name is needed. You can change everything later."
+      isOpen={isOpen}
+      onChange={(open) => !open && !isLoading && onClose()}
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-y-4">
+      <form onSubmit={onSubmit} className="flex flex-col gap-y-4">
         <Field
-          id="name"
+          id="playlist-name"
+          name="name"
           label="Name"
+          required
+          maxLength={120}
+          defaultValue={playlist?.name}
           disabled={isLoading}
-          {...register("name", { required: true })}
         />
         <Field
-          id="desc"
-          label="Description"
+          id="playlist-desc"
+          name="desc"
+          label="Description (optional)"
+          maxLength={500}
+          defaultValue={playlist?.desc ?? ""}
           disabled={isLoading}
-          {...register("desc", { required: true })}
         />
         <Field
-          id="image"
-          label="Cover image"
+          id="playlist-image"
+          name="image"
+          label={playlist?.image_path ? "New cover (optional)" : "Cover (optional)"}
           type="file"
+          accept={ALLOWED_IMAGE_TYPES.join()}
           disabled={isLoading}
-          accept="image/*"
-          {...register("image", { required: true })}
         />
+        <label className="flex min-h-11 items-center gap-x-3">
+          <input
+            type="checkbox"
+            name="public"
+            defaultChecked={playlist?.is_public}
+            disabled={isLoading}
+            className="h-5 w-5 accent-(--active)"
+          />
+          Public: anyone can open and play it
+        </label>
         <Button disabled={isLoading} type="submit">
-          {isLoading ? "Creating…" : "Create playlist"}
+          {isLoading ? "Saving…" : playlist ? "Save" : "Create playlist"}
         </Button>
       </form>
     </Modal>

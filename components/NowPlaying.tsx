@@ -10,7 +10,9 @@ import Cover from "./Cover";
 import IconButton from "./IconButton";
 import LikeButton from "./LikeButton";
 import { SeekBar, Transport } from "./PlayerControls";
+import Rings from "./Rings";
 import SongCredit from "./SongCredit";
+import SongDisc from "./SongDisc";
 import usePlayer from "@/hooks/usePlayer";
 import { Song } from "@/types";
 
@@ -21,7 +23,10 @@ interface NowPlayingProps {
   onShowQueue: () => void;
 }
 
-/** Full-screen player for phones. Tap the compact bar to open, drag down to close. */
+/**
+ * The full-screen player. Phones get large artwork and can drag it down to
+ * close; larger screens have the space to show the music itself.
+ */
 const NowPlaying: React.FC<NowPlayingProps> = ({
   song,
   isOpen,
@@ -51,7 +56,7 @@ const NowPlaying: React.FC<NowPlayingProps> = ({
                 onDragEnd={(_event, { offset, velocity }) => {
                   if (offset.y > 140 || velocity.y > 600) onOpenChange(false);
                 }}
-                className="fixed inset-0 z-50 flex flex-col gap-y-6 overflow-hidden bg-surface px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none md:hidden"
+                className="fixed inset-0 z-50 flex flex-col gap-y-6 overflow-hidden bg-surface px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none"
               >
                 {/* The artwork's own colours, as a glow behind everything. */}
                 <Cover
@@ -80,7 +85,7 @@ const NowPlaying: React.FC<NowPlayingProps> = ({
                     initial={false}
                     animate={{ scale: isPlaying ? 1 : 0.86 }}
                     transition={{ type: "spring", stiffness: 260, damping: 22 }}
-                    className="m-auto w-full max-w-[min(24rem,48vh)]"
+                    className="m-auto w-full max-w-[min(24rem,48vh)] md:hidden"
                   >
                     <Cover
                       key={song.id}
@@ -89,9 +94,15 @@ const NowPlaying: React.FC<NowPlayingProps> = ({
                       className="animate-swap rounded-xl shadow-xl"
                     />
                   </m.div>
+                  <Rings
+                    visualize
+                    className="m-auto hidden w-full max-w-[min(38rem,58vh)] md:block"
+                  >
+                    <SongDisc song={song} sizes="16rem" />
+                  </Rings>
                 </div>
 
-                <div className="relative flex items-center gap-x-2">
+                <div className="relative mx-auto flex w-full max-w-2xl items-center gap-x-2">
                   <div key={song.id} className="min-w-0 flex-1 animate-swap">
                     <Dialog.Title className="truncate text-2xl font-bold">
                       {song.title}
@@ -103,10 +114,10 @@ const NowPlaying: React.FC<NowPlayingProps> = ({
                   <LikeButton songId={song.id} />
                 </div>
 
-                <div className="relative">
+                <div className="relative mx-auto w-full max-w-2xl">
                   <SeekBar />
                 </div>
-                <div className="relative">
+                <div className="relative mx-auto w-full max-w-md">
                   <Transport large />
                 </div>
               </m.div>

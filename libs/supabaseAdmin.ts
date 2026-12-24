@@ -123,10 +123,16 @@ const manageSubscriptionStatusChange = async (
     .from("customers")
     .select("id")
     .eq("stripe_customer_id", customerId)
-    .single();
+    .maybeSingle();
   if (noCustomerError) throw noCustomerError;
+  if (!customerData) {
+    // Deleting an account cancels its subscription, and this is that news
+    // arriving. Failing would only make Stripe send it again.
+    logger.info("Subscription of a deleted account", { scope: "supabaseAdmin" });
+    return;
+  }
 
-  const { id: uuid } = customerData!;
+  const { id: uuid } = customerData;
 
   const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
     expand: ["default_payment_method"],

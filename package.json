@@ -27,7 +27,6 @@
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.86.0",
     "react-hot-toast": "^2.6.0",
     "react-icons": "^5.7.0",
     "stripe": "^13.9.0",

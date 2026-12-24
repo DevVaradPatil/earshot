@@ -14,7 +14,7 @@ interface SubscribeModalProps {
   products: ProductWithPrice[];
 }
 
-const DESCRIPTION = `Listening is free for everyone. Premium lets you upload your own songs.${
+const DESCRIPTION = `Listening is free for everyone. Premium raises your upload limit from 5 songs to 25.${
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.startsWith("pk_test")
     ? " Payments are in test mode, so no real card is charged."
     : ""

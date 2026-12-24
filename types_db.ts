@@ -230,6 +230,7 @@ export interface Database {
           name: string;
           desc: string | null;
           image_path: string | null;
+          is_public: boolean;
           created_at: string;
         };
         Insert: {
@@ -239,6 +240,7 @@ export interface Database {
           name: string;
           desc?: string | null;
           image_path?: string | null;
+          is_public?: boolean;
           created_at?: string;
         };
         Update: {
@@ -248,6 +250,7 @@ export interface Database {
           name?: string;
           desc?: string | null;
           image_path?: string | null;
+          is_public?: boolean;
           created_at?: string;
         };
         Relationships: [
@@ -506,6 +509,7 @@ export interface Database {
     };
     Functions: {
       artist_follower_count: { Args: { p_artist_id: number }; Returns: number };
+      upload_limit: { Args: Record<PropertyKey, never>; Returns: number };
     };
     Enums: {
       pricing_plan_interval: "day" | "week" | "month" | "year";

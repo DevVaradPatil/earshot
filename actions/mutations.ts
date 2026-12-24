@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/libs/supabase/server";
 import { CACHE_TAGS } from "@/libs/cacheTags";
 import { logger } from "@/libs/logger";
+import { playlistFormSchema, songFormSchema } from "@/libs/uploadValidation";
 
 /**
  * Server Actions for every write the app performs.
@@ -147,16 +148,20 @@ export const togglePlaylistSong = async (
 };
 
 // ---------------------------------------------------------------------------
-// Creation
+// Playlists
 // ---------------------------------------------------------------------------
 
-const playlistSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(120),
-  desc: z.string().trim().max(500).default(""),
-  imagePath: z.string().trim().min(1),
+const idSchema = z.number().int().positive();
+
+const playlistSchema = playlistFormSchema.extend({
+  /** Present when editing. */
+  id: idSchema.optional(),
+  isPublic: z.boolean().default(false),
+  /** Left out to keep the cover as it is. */
+  imagePath: z.string().trim().min(1).optional(),
 });
 
-export const createPlaylist = async (
+export const savePlaylist = async (
   input: z.input<typeof playlistSchema>
 ): Promise<{ id: number } | ActionError> => {
   const parsed = playlistSchema.safeParse(input);
@@ -165,27 +170,70 @@ export const createPlaylist = async (
   const { supabase, user } = await requireUser();
   if (!user) return failed("You must be signed in.");
 
-  const { data, error } = await supabase
-    .from("playlists")
-    .insert({
-      user_id: user.id,
-      name: parsed.data.name,
-      desc: parsed.data.desc,
-      image_path: parsed.data.imagePath,
-      song_ids: [],
-    })
+  const { id, name, desc, isPublic, imagePath } = parsed.data;
+  if (imagePath && !imagePath.startsWith(`${user.id}/`)) return failed("Invalid file.");
+
+  const values = {
+    name,
+    desc,
+    is_public: isPublic,
+    ...(imagePath && { image_path: imagePath }),
+  };
+  const playlists = supabase.from("playlists");
+  const { data, error } = await (
+    id
+      ? playlists.update(values).eq("id", id).eq("user_id", user.id)
+      : playlists.insert({ ...values, user_id: user.id, song_ids: [] })
+  )
     .select("id")
     .single();
 
-  if (error || !data) return dbFailed("createPlaylist", error);
+  if (error || !data) return dbFailed("savePlaylist", error);
   return { id: data.id };
 };
 
-const songSchema = z.object({
-  title: z.string().trim().min(1, "Title is required").max(120),
-  author: z.string().trim().min(1, "Author is required").max(120),
+export const deletePlaylist = async (
+  playlistId: number
+): Promise<{ deleted: true } | ActionError> => {
+  if (!idSchema.safeParse(playlistId).success) return failed("Invalid playlist.");
+
+  const { supabase, user } = await requireUser();
+  if (!user) return failed("You must be signed in.");
+
+  const { data, error } = await supabase
+    .from("playlists")
+    .delete()
+    .eq("id", playlistId)
+    .eq("user_id", user.id)
+    .select("image_path")
+    .maybeSingle();
+  if (error) return dbFailed("deletePlaylist", error);
+  if (!data) return failed("Playlist not found.");
+
+  await removeOwnFile(supabase, user.id, "images", data.image_path);
+  return { deleted: true };
+};
+
+// ---------------------------------------------------------------------------
+// Songs
+// ---------------------------------------------------------------------------
+
+/** Best effort: a file left behind is untidy, a song without one is broken. */
+const removeOwnFile = async (
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  bucket: "songs" | "images",
+  path: string | null
+) => {
+  if (!path?.startsWith(`${userId}/`)) return;
+  const { error } = await supabase.storage.from(bucket).remove([path]);
+  if (error) logger.error(error.message, { scope: "removeOwnFile", bucket });
+};
+
+const songSchema = songFormSchema.extend({
   songPath: z.string().trim().min(1),
-  imagePath: z.string().trim().min(1),
+  imagePath: z.string().trim().min(1).nullable(),
+  durationSeconds: z.number().int().positive().max(86_400).nullable(),
 });
 
 export const createSong = async (
@@ -197,10 +245,11 @@ export const createSong = async (
   const { supabase, user } = await requireUser();
   if (!user) return failed("You must be signed in.");
 
+  const { title, author, genre, songPath, imagePath, durationSeconds } = parsed.data;
   const ownFolder = `${user.id}/`;
   if (
-    !parsed.data.songPath.startsWith(ownFolder) ||
-    !parsed.data.imagePath.startsWith(ownFolder)
+    !songPath.startsWith(ownFolder) ||
+    (imagePath !== null && !imagePath.startsWith(ownFolder))
   ) {
     return failed("Invalid file.");
   }
@@ -209,26 +258,70 @@ export const createSong = async (
     .from("songs")
     .insert({
       user_id: user.id,
-      title: parsed.data.title,
-      author: parsed.data.author,
-      song_path: parsed.data.songPath,
-      image_path: parsed.data.imagePath,
+      title,
+      author,
+      genre,
+      song_path: songPath,
+      image_path: imagePath,
+      duration_seconds: durationSeconds,
     })
     .select("id")
     .single();
 
-  if (error || !data) {
-    // 42501: refused by row security, which requires an active subscription.
-    return dbFailed(
-      "createSong",
-      error,
-      error?.code === "42501" ? "Uploading needs an active subscription." : undefined
-    );
-  }
+  if (error || !data) return dbFailed("createSong", error);
 
   // The catalog is cached across every visitor, so the upload has to bust it.
   updateTag(CACHE_TAGS.songs);
   return { id: data.id };
+};
+
+export const updateSong = async (
+  songId: number,
+  input: z.input<typeof songFormSchema>
+): Promise<{ id: number } | ActionError> => {
+  const parsed = songFormSchema.safeParse(input);
+  if (!parsed.success) return failed(parsed.error.issues[0].message);
+  if (!idSchema.safeParse(songId).success) return failed("Invalid song.");
+
+  const { supabase, user } = await requireUser();
+  if (!user) return failed("You must be signed in.");
+
+  const { data, error } = await supabase
+    .from("songs")
+    .update(parsed.data)
+    .eq("id", songId)
+    .eq("user_id", user.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return dbFailed("updateSong", error);
+  if (!data) return failed("Song not found.");
+
+  updateTag(CACHE_TAGS.songs);
+  return { id: data.id };
+};
+
+export const deleteSong = async (
+  songId: number
+): Promise<{ deleted: true } | ActionError> => {
+  if (!idSchema.safeParse(songId).success) return failed("Invalid song.");
+
+  const { supabase, user } = await requireUser();
+  if (!user) return failed("You must be signed in.");
+
+  const { data, error } = await supabase
+    .from("songs")
+    .delete()
+    .eq("id", songId)
+    .eq("user_id", user.id)
+    .select("song_path, image_path")
+    .maybeSingle();
+  if (error) return dbFailed("deleteSong", error);
+  if (!data) return failed("Song not found.");
+
+  await removeOwnFile(supabase, user.id, "songs", data.song_path);
+  await removeOwnFile(supabase, user.id, "images", data.image_path);
+  updateTag(CACHE_TAGS.songs);
+  return { deleted: true };
 };
 
 // ---------------------------------------------------------------------------

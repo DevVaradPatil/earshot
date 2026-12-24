@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSupabaseClient } from "@/hooks/useSupabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useUser } from "./useUser";
 import usePlayer from "./usePlayer";
 import { getPlaybackPosition } from "@/libs/audio";
 import { logger } from "@/libs/logger";
+import { parseReaction, Reaction, ReactionEmoji } from "@/libs/reactions";
 import { createRoomSync } from "@/libs/roomSync";
 
 export interface ChatMessage {
@@ -28,6 +29,11 @@ export type RoomStatus = "connecting" | "open" | "closed";
 
 const HISTORY_LIMIT = 200;
 export const MAX_CHAT_LENGTH = 2000;
+/** As long as the float animation. */
+const REACTION_MS = 2_400;
+/** So a flood of them cannot slow anyone's browser down. */
+const MAX_REACTIONS = 24;
+const REACTION_GAP_MS = 200;
 
 /**
  * Music rooms over Supabase Realtime.
@@ -52,6 +58,9 @@ const useRoomChannel = (roomCode: string) => {
   const [status, setStatus] = useState<RoomStatus>("closed");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [listeners, setListeners] = useState<Listener[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const lastReaction = useRef(0);
   // The room this user has been admitted to. Reads, sends and the private
   // channel are all checked against that record in the database.
   const [joinedRoom, setJoinedRoom] = useState<string | null>(null);
@@ -107,6 +116,30 @@ const useRoomChannel = (roomCode: string) => {
     };
   }, [roomCode, isMember, supabase]);
 
+  // ---- reactions ---------------------------------------------------------
+  const showReaction = useCallback((payload: unknown) => {
+    const reaction = parseReaction(payload);
+    if (!reaction) return;
+    const key = crypto.randomUUID();
+    setReactions((prev) => [...prev, { ...reaction, key }].slice(-MAX_REACTIONS));
+    setTimeout(
+      () => setReactions((prev) => prev.filter((r) => r.key !== key)),
+      REACTION_MS
+    );
+  }, []);
+
+  const react = useCallback(
+    (emoji: ReactionEmoji) => {
+      if (!userId || Date.now() - lastReaction.current < REACTION_GAP_MS) return;
+      lastReaction.current = Date.now();
+      const payload = { emoji, userId };
+      // The channel does not send your own messages back to you.
+      showReaction(payload);
+      channelRef.current?.send({ type: "broadcast", event: "REACTION", payload });
+    },
+    [userId, showReaction]
+  );
+
   // ---- channel -----------------------------------------------------------
   const getName = useEffectEvent(
     () => user?.user_metadata?.full_name?.split(" ")[0] ?? "Listener"
@@ -133,6 +166,7 @@ const useRoomChannel = (roomCode: string) => {
       })
       .on("broadcast", { event: "STATE" }, ({ payload }) => sync.receive(payload))
       .on("broadcast", { event: "SYNC_REQUEST" }, () => sync.answer())
+      .on("broadcast", { event: "REACTION" }, ({ payload }) => showReaction(payload))
       .on(
         "postgres_changes",
         {
@@ -158,6 +192,7 @@ const useRoomChannel = (roomCode: string) => {
         );
       });
 
+    channelRef.current = channel;
     channel.subscribe((state) => {
       if (state === "SUBSCRIBED") {
         setStatus("open");
@@ -174,12 +209,13 @@ const useRoomChannel = (roomCode: string) => {
 
     return () => {
       stopSync?.();
+      channelRef.current = null;
       supabase.removeChannel(channel);
       setStatus("closed");
     };
     // userId, not user: the session object is replaced on every token refresh,
     // which would drop and rejoin the room.
-  }, [roomCode, isMember, userId, supabase]);
+  }, [roomCode, isMember, userId, supabase, showReaction]);
 
   // ---- actions -----------------------------------------------------------
   const sendChat = useCallback(
@@ -203,7 +239,7 @@ const useRoomChannel = (roomCode: string) => {
     [roomCode, user, supabase]
   );
 
-  return { status, messages, listeners, sendChat };
+  return { status, messages, listeners, reactions, sendChat, react };
 };
 
 export default useRoomChannel;

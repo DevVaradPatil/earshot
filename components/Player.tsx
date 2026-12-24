@@ -3,7 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useCallback, useState } from "react";
-import { LuListMusic } from "react-icons/lu";
+import { LuListMusic, LuMaximize2 } from "react-icons/lu";
 
 import AddToPlaylist from "./AddToPlaylist";
 import Cover from "./Cover";
@@ -81,6 +81,15 @@ const Player = () => {
       className="relative shrink-0 animate-sheet-up border-t border-line bg-canvas"
     >
       <Queue isOpen={isQueueOpen} onClose={closeQueue} />
+      <NowPlaying
+        song={song}
+        isOpen={isExpanded}
+        onOpenChange={setIsExpanded}
+        onShowQueue={() => {
+          setIsExpanded(false);
+          setIsQueueOpen(true);
+        }}
+      />
 
       {/* Phones: a compact bar that opens the full-screen player. */}
       <div className="md:hidden">
@@ -96,15 +105,6 @@ const Player = () => {
           <LikeButton songId={song.id} />
           <PlayPauseButton />
         </div>
-        <NowPlaying
-          song={song}
-          isOpen={isExpanded}
-          onOpenChange={setIsExpanded}
-          onShowQueue={() => {
-            setIsExpanded(false);
-            setIsQueueOpen(true);
-          }}
-        />
       </div>
 
       <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] items-center gap-x-4 px-4 py-2 md:grid">
@@ -128,6 +128,12 @@ const Player = () => {
             className={isQueueOpen ? "bg-hover text-active hover:text-active" : ""}
           />
           <AddToPlaylist songId={song.id} />
+          <IconButton
+            icon={LuMaximize2}
+            label="Full screen player"
+            size={20}
+            onClick={() => setIsExpanded(true)}
+          />
           <div className="hidden lg:block">
             <VolumeControl />
           </div>

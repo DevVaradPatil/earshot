@@ -25,7 +25,7 @@ const ListenTogether: React.FC<{ songs: Song[] }> = ({ songs }) => {
         </p>
         <RoomForm />
       </div>
-      <Rings className="hidden w-72 shrink-0 lg:block xl:w-96">
+      <Rings visualize className="hidden w-72 shrink-0 lg:block xl:w-96">
         {newest && (
           <button
             type="button"
