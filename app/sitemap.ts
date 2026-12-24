@@ -8,11 +8,10 @@ import { createPublicClient } from "@/libs/supabase/public";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Through songs, so that artists with only hidden songs stay out.
+  // Through songs, because row security hides some of them, not their artists.
   const { data, error } = await createPublicClient()
     .from("songs")
-    .select("artists!inner(slug)")
-    .eq("hidden", false);
+    .select("artists!inner(slug)");
   if (error) logger.error(error.message, { scope: "sitemap" });
 
   const slugs = new Set(data?.map((song) => song.artists.slug));
