@@ -22,7 +22,7 @@ against a Postgres inside the tests, so try a change there first.
 | 12  | `20261223000012_song_details.sql`                   | ✅ **Applied** | Song details, credits, an artist per new song |
 | 13  | `20261223000013_hidden_songs.sql`                   | ✅ **Applied** | Hides the 17 original commercial songs        |
 | 14  | `20261224000014_sharing_uploads_accounts.sql`       | ✅ **Applied** | Run before the matching code is live          |
-| 15  | `20261224000015_rate_limits_and_retention.sql`      | ⏳ Not yet     | Limits spam, deletes room chat after a day    |
+| 15  | `20261224000015_rate_limits_and_retention.sql`      | ✅ **Applied** | Limits spam, deletes room chat after a day    |
 
 ## Known gotchas
 
