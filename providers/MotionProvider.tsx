@@ -2,11 +2,28 @@
 
 import { LazyMotion, MotionConfig } from "motion/react";
 
-const loadFeatures = () => import("@/libs/motionFeatures").then((mod) => mod.default);
+const FIRST_SIGNS = ["pointermove", "pointerdown", "keydown"];
+
+/**
+ * Resolves when somebody starts using the page. Everything that moves is an
+ * answer to that, except in a room, where other people come and go.
+ */
+const inUse = () =>
+  new Promise<void>((resolve) => {
+    if (window.location.pathname.startsWith("/room/")) return resolve();
+    for (const sign of FIRST_SIGNS) {
+      window.addEventListener(sign, () => resolve(), { once: true, passive: true });
+    }
+  });
+
+const loadFeatures = async () => {
+  await inUse();
+  return (await import("@/libs/motionFeatures")).default;
+};
 
 /**
  * Lets components use `m.*` from "motion/react-m". The animation code arrives
- * after the page does, so nothing in the first render may start out hidden.
+ * once the page is in use, so nothing in the first render may start out hidden.
  */
 const MotionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <LazyMotion features={loadFeatures} strict>

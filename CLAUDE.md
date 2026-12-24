@@ -142,7 +142,7 @@ headings. Icons come from `react-icons/lu`.
 
 Simple motion is CSS (`--animate-*` in `app/globals.css`). Motion, the library that was
 framer-motion, is for what CSS cannot do: exits, dragging, shared highlights and
-reordering. Import `m` from `motion/react-m`; its features load after the page, so
+reordering. Import `m` from `motion/react-m`; its features load on first use of the page, so
 never give `initial` to anything in the first render, or it stays hidden until then.
 
 Build pages from `Page`, `Section`, `CardGrid`, `TrackList` and `Cover` before adding
