@@ -1,20 +1,13 @@
 import useAuthModal from "./useAuthModel";
-import useSubscribeModal from "./useSubscribeModal";
 import useUploadModal from "./useUploadModal";
 import { useUser } from "./useUser";
 
-/** Opens the upload form, or whatever has to happen first. */
+/** Opens the upload form, or the login form first. */
 const useUpload = () => {
-  const { user, subscription } = useUser();
+  const { user } = useUser();
   const openAuth = useAuthModal((state) => state.onOpen);
-  const openSubscribe = useSubscribeModal((state) => state.onOpen);
   const openUpload = useUploadModal((state) => state.onOpen);
-
-  return () => {
-    if (!user) return openAuth();
-    if (!subscription) return openSubscribe();
-    openUpload();
-  };
+  return user ? openUpload : openAuth;
 };
 
 export default useUpload;

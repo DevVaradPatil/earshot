@@ -87,6 +87,7 @@
   --animate-fade: fade 0.5s ease-out;
   --animate-arrive: arrive 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
   --animate-disc: disc 16s linear infinite;
+  --animate-float: float 2.4s ease-out both;
 
   @keyframes sheet-up {
     from {
@@ -145,6 +146,19 @@
   @keyframes arrive {
     from {
       transform: scale(0.94);
+      opacity: 0;
+    }
+  }
+  @keyframes float {
+    from {
+      transform: scale(0.3);
+    }
+    15% {
+      transform: translateY(-1rem) scale(1.25);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(-7rem) scale(1);
       opacity: 0;
     }
   }

@@ -2,7 +2,8 @@
 
 import { LazyMotion, MotionConfig } from "motion/react";
 
-const FIRST_SIGNS = ["pointermove", "pointerdown", "keydown"];
+// Screen readers press buttons with a click alone, without the others.
+const FIRST_SIGNS = ["pointermove", "pointerdown", "keydown", "click"];
 
 /**
  * Resolves when somebody starts using the page. Everything that moves is an

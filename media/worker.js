@@ -14,6 +14,8 @@ const worker = {
     const headers = new Headers({
       "Content-Type": "audio/mpeg",
       "Accept-Ranges": "bytes",
+      // Lets the visualiser read the sound. The songs are public anyway.
+      "Access-Control-Allow-Origin": "*",
       "Cache-Control": "public, max-age=31536000, immutable",
     });
 

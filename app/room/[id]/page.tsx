@@ -5,18 +5,18 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Song } from "@/types";
 import debounce from "lodash.debounce";
-import toast from "react-hot-toast";
-import { LuLink } from "react-icons/lu";
 
 import Button from "@/components/Button";
-import Cover from "@/components/Cover";
 import Highlight from "@/components/Highlight";
 import Input from "@/components/Input";
 import Page from "@/components/Page";
 import Rings from "@/components/Rings";
+import ShareButton from "@/components/ShareButton";
 import SignedIn from "@/components/SignedIn";
+import SongDisc from "@/components/SongDisc";
 import TrackList from "@/components/TrackList";
 import Chat from "./components/Chat";
+import Reactions from "./components/Reactions";
 import useActiveSong from "@/hooks/useActiveSong";
 import usePlayer from "@/hooks/usePlayer";
 import useRoomChannel from "@/hooks/useRoomChannel";
@@ -32,10 +32,10 @@ const Room = () => {
   const [searchedFor, setSearchedFor] = useState("");
 
   const { song } = useActiveSong();
-  const isPlaying = usePlayer((state) => state.isPlaying);
   const isBlocked = usePlayer((state) => state.isBlocked);
   const setIsPlaying = usePlayer((state) => state.setIsPlaying);
-  const { status, messages, listeners, sendChat } = useRoomChannel(roomCode);
+  const { status, messages, listeners, reactions, sendChat, react } =
+    useRoomChannel(roomCode);
 
   useEffect(() => {
     if (!user && !isLoading) openAuth();
@@ -69,22 +69,6 @@ const Room = () => {
     };
   }, [searchQuery, debouncedSearch]);
 
-  const invite = async () => {
-    const url = `${window.location.origin}/room/${roomCode}`;
-    // The phone's own share sheet where there is one, else the clipboard.
-    if (navigator.share) {
-      return navigator.share({ title: "Listen with me on Earshot", url }).catch(() => {
-        // closed without sharing
-      });
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
-    } catch {
-      toast.error(`Could not copy. Share the code ${roomCode} instead.`);
-    }
-  };
-
   if (!user) {
     return (
       <Page title={`Room ${roomCode}`}>
@@ -113,24 +97,18 @@ const Room = () => {
                   : "Not connected"}
             </p>
           </div>
-          <Button variant="secondary" onClick={invite}>
-            <LuLink size={18} aria-hidden="true" />
+          <ShareButton title="Listen with me on Earshot" path={`/room/${roomCode}`}>
             Invite
-          </Button>
+          </ShareButton>
         </header>
 
         <Rings
           people={listeners.map(({ user_id, name }) => ({ id: user_id, name }))}
+          reactions={reactions}
+          visualize
           className="my-3 w-40 lg:my-5 lg:w-88"
         >
-          {song && (
-            <Cover
-              key={song.id}
-              item={song}
-              sizes="9rem"
-              className={`h-full animate-disc rounded-full ${isPlaying ? "" : "[animation-play-state:paused]"}`}
-            />
-          )}
+          {song && <SongDisc song={song} sizes="9rem" />}
         </Rings>
 
         {isBlocked ? (
@@ -147,6 +125,9 @@ const Room = () => {
             )}
           </p>
         )}
+        <div className="mt-2 lg:mt-5">
+          <Reactions onReact={react} />
+        </div>
       </section>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-2 lg:gap-y-4">

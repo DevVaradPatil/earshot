@@ -64,7 +64,7 @@ const AccountDetails = () => {
         !isLoading && (
           <>
             <p className="mb-4 text-muted">
-              You are on the free plan. Premium lets you upload your own songs.
+              You are on the free plan, with room for 5 uploads. Premium gives you 25.
             </p>
             <Button onClick={openSubscribe}>See Premium</Button>
           </>

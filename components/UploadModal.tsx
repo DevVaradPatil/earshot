@@ -1,162 +1,168 @@
 "use client";
-import React, { useState } from "react";
-import Modal from "./Modal";
-import useUploadModal from "@/hooks/useUploadModal";
-import { useForm, FieldValues, SubmitHandler } from "react-hook-form";
-import { Field } from "./Input";
-import Button from "./Button";
-import toast from "react-hot-toast";
-import { useUser } from "@/hooks/useUser";
-import { useSupabaseClient } from "@/hooks/useSupabase";
+
 import { useRouter } from "next/navigation";
-import { buildObjectKey, songFormSchema, validateFile } from "@/libs/uploadValidation";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+
+import Button from "./Button";
+import { Field } from "./Input";
+import Modal from "./Modal";
+import SongFields from "./SongFields";
 import { createSong } from "@/actions/mutations";
+import useSubscribeModal from "@/hooks/useSubscribeModal";
+import { useSupabaseClient } from "@/hooks/useSupabase";
+import useUploadModal from "@/hooks/useUploadModal";
+import { useUser } from "@/hooks/useUser";
+import {
+  ALLOWED_IMAGE_TYPES,
+  buildObjectKey,
+  chosenFile,
+  readDuration,
+  songFormSchema,
+  validateFile,
+} from "@/libs/uploadValidation";
 
 const UploadModal = () => {
-  const [isLoading, setIsLoading] = useState(false);
-  const uploadModal = useUploadModal();
-  const { user } = useUser();
-  const supabaseClient = useSupabaseClient();
+  const { isOpen, onClose } = useUploadModal();
+  const openSubscribe = useSubscribeModal((state) => state.onOpen);
+  const { user, subscription } = useUser();
+  const supabase = useSupabaseClient();
   const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
+  const [quota, setQuota] = useState<{ used: number; limit: number } | null>(null);
+  const userId = user?.id;
 
-  const { register, handleSubmit, reset } = useForm<FieldValues>({
-    defaultValues: {
-      author: "",
-      title: "",
-      song: null,
-      image: null,
-    },
-  });
-  const onChange = (open: boolean) => {
-    if (!open) {
-      reset();
-      uploadModal.onClose();
-    }
-  };
-  const onSubmit: SubmitHandler<FieldValues> = async (values) => {
-    try {
-      setIsLoading(true);
-
-      const imageFile = values.image?.[0] as File | undefined;
-      const songFile = values.song?.[0] as File | undefined;
-
-      if (!user) {
-        toast.error("You must be signed in to upload.");
-        return;
-      }
-
-      const fields = songFormSchema.safeParse({
-        title: values.title,
-        author: values.author,
-      });
-      if (!fields.success) {
-        setIsLoading(false);
-        return toast.error(fields.error.issues[0].message);
-      }
-
-      const songProblem = validateFile(songFile, "audio");
-      if (songProblem) {
-        setIsLoading(false);
-        return toast.error(songProblem);
-      }
-
-      const imageProblem = validateFile(imageFile, "image");
-      if (imageProblem) {
-        setIsLoading(false);
-        return toast.error(imageProblem);
-      }
-
-      const { data: songData, error: songError } = await supabaseClient.storage
+  // Asked on opening, so nobody fills in a form that would then be refused.
+  useEffect(() => {
+    if (!isOpen || !userId) return;
+    let cancelled = false;
+    Promise.all([
+      supabase
         .from("songs")
-        .upload(buildObjectKey(user.id, fields.data.title, songFile!), songFile!, {
-          cacheControl: "3600",
-          upsert: false,
-        });
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId),
+      supabase.rpc("upload_limit"),
+    ]).then(([songs, limit]) => {
+      if (cancelled || songs.count === null || !limit.data) return;
+      setQuota({ used: songs.count, limit: limit.data });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, userId, supabase]);
 
-      if (songError) {
-        setIsLoading(false);
-        return toast.error("Failed song upload!");
-      }
+  const isFull = quota !== null && quota.used >= quota.limit;
 
-      // Upload Image
+  const upload = async (form: FormData): Promise<string | null> => {
+    if (!userId) return "Log in to upload.";
+    const fields = songFormSchema.safeParse(Object.fromEntries(form));
+    if (!fields.success) return fields.error.issues[0].message;
 
-      const { data: imageData, error: imageError } = await supabaseClient.storage
+    const songFile = chosenFile(form, "song");
+    const imageFile = chosenFile(form, "image");
+    const problem =
+      validateFile(songFile, "audio") ??
+      (imageFile && validateFile(imageFile, "image"));
+    if (problem) return problem;
+
+    const { title } = fields.data;
+    const songPath = buildObjectKey(userId, title, songFile!);
+    const { error: songError } = await supabase.storage
+      .from("songs")
+      .upload(songPath, songFile!);
+    if (songError) return "The song could not be uploaded. Please try again.";
+
+    // From here on a failure has to take the files away again: they count
+    // towards the limit even without a song.
+    const imagePath = imageFile && buildObjectKey(userId, title, imageFile);
+    const undo = async (message: string) => {
+      await supabase.storage.from("songs").remove([songPath]);
+      if (imagePath) await supabase.storage.from("images").remove([imagePath]);
+      return message;
+    };
+
+    if (imagePath) {
+      const { error } = await supabase.storage
         .from("images")
-        .upload(buildObjectKey(user.id, fields.data.title, imageFile!), imageFile!, {
-          cacheControl: "3600",
-          upsert: false,
-        });
-
-      if (imageError) {
-        setIsLoading(false);
-        return toast.error("Failed image upload!");
-      }
-
-      // The files are already in storage — only the metadata goes through the
-      // server action, which re-validates it and busts the catalog cache.
-      const result = await createSong({
-        title: fields.data.title,
-        author: fields.data.author,
-        songPath: songData.path,
-        imagePath: imageData.path,
-      });
-
-      if ("error" in result) {
-        setIsLoading(false);
-        return toast.error(result.error);
-      }
-
-      router.refresh();
-      setIsLoading(false);
-      toast.success("Song uploaded");
-      reset();
-      uploadModal.onClose();
-    } catch (error) {
-      toast.error("Something went wrong!");
-    } finally {
-      setIsLoading(false);
+        .upload(imagePath, imageFile);
+      if (error) return undo("The cover could not be uploaded. Please try again.");
     }
+
+    const result = await createSong({
+      ...fields.data,
+      songPath,
+      imagePath: imagePath ?? null,
+      durationSeconds: await readDuration(songFile!),
+    }).catch(() => ({ error: "Something went wrong. Please try again." }));
+    return "error" in result ? undo(result.error) : null;
   };
+
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setIsLoading(true);
+    const problem = await upload(form).catch(
+      () => "Something went wrong. Please try again."
+    );
+    setIsLoading(false);
+    if (problem) return toast.error(problem);
+
+    toast.success("Song uploaded");
+    onClose();
+    router.refresh();
+  };
+
   return (
     <Modal
       title="Upload a song"
       description="Only upload music you have the right to share. Everyone can hear it."
-      isOpen={uploadModal.isOpen}
-      onChange={onChange}
+      isOpen={isOpen}
+      onChange={(open) => !open && !isLoading && onClose()}
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-y-4">
-        <Field
-          id="title"
-          label="Title"
-          disabled={isLoading}
-          {...register("title", { required: true })}
-        />
-        <Field
-          id="author"
-          label="Artist"
-          disabled={isLoading}
-          {...register("author", { required: true })}
-        />
-        <Field
-          id="song"
-          label="MP3 file"
-          type="file"
-          disabled={isLoading}
-          accept="audio/mpeg,.mp3"
-          {...register("song", { required: true })}
-        />
-        <Field
-          id="image"
-          label="Cover image"
-          type="file"
-          disabled={isLoading}
-          accept="image/*"
-          {...register("image", { required: true })}
-        />
-        <Button disabled={isLoading} type="submit">
-          {isLoading ? "Uploading…" : "Upload song"}
-        </Button>
-      </form>
+      {quota && (
+        <p role="status" className="mb-4 rounded-lg bg-raised p-3 text-sm">
+          You have used {quota.used} of {quota.limit} uploads.
+          {isFull && " Delete a song to make room."}
+          {isFull && !subscription && " Premium gives you more."}
+        </p>
+      )}
+      {isFull ? (
+        !subscription && (
+          <Button
+            className="w-full"
+            onClick={() => {
+              onClose();
+              openSubscribe();
+            }}
+          >
+            See Premium
+          </Button>
+        )
+      ) : (
+        <form onSubmit={onSubmit} className="flex flex-col gap-y-4">
+          <SongFields disabled={isLoading} />
+          <Field
+            id="song-file"
+            name="song"
+            label="MP3 file (up to 20 MB)"
+            type="file"
+            accept="audio/mpeg,.mp3"
+            required
+            disabled={isLoading}
+          />
+          <Field
+            id="song-image"
+            name="image"
+            label="Cover image (optional)"
+            type="file"
+            accept={ALLOWED_IMAGE_TYPES.join()}
+            disabled={isLoading}
+          />
+          <Button disabled={isLoading} type="submit">
+            {isLoading ? "Uploading…" : "Upload song"}
+          </Button>
+        </form>
+      )}
     </Modal>
   );
 };

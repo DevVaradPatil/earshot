@@ -40,4 +40,11 @@ describe("media worker", () => {
   it("refuses writes", async () => {
     expect((await ask(undefined, { method: "POST" })).status).toBe(405);
   });
+
+  it("lets the visualiser read the sound, whole or in part", async () => {
+    for (const range of [undefined, "bytes=2-4", "bytes=99-"]) {
+      const response = await ask(range);
+      expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    }
+  });
 });

@@ -116,20 +116,122 @@ describe("database access rules", () => {
     expect(Number(rows[0].n)).toBe(1);
   });
 
-  it("allows uploads only for subscribers, into their own folder", async () => {
-    const song = (user: string, folder: string) =>
-      `insert into songs (title, author, song_path, user_id) values ('T', 'A', '${folder}/x.mp3', '${user}')`;
-    const file = (bucket: string, folder: string) =>
-      `insert into storage.objects (bucket_id, name) values ('${bucket}', '${folder}/x')`;
+  const song = (user: string, folder: string, name = "x") =>
+    `insert into songs (title, author, song_path, user_id) values ('T', 'A', '${folder}/${name}', '${user}')`;
+  const file = (bucket: string, folder: string, name = "x", size = 1) =>
+    `insert into storage.objects (bucket_id, name, metadata) values ('${bucket}', '${folder}/${name}', '{"size": ${size}}')`;
 
-    await as(ALICE, song(ALICE, ALICE));
-    await as(ALICE, file("songs", ALICE));
+  it("allows uploads only into your own folder, and a song only with its file", async () => {
     await as(BOB, file("images", BOB));
-
-    await expect(as(ALICE, song(ALICE, BOB))).rejects.toThrow(DENIED);
     await expect(as(BOB, song(BOB, BOB))).rejects.toThrow(DENIED);
-    await expect(as(BOB, file("songs", BOB))).rejects.toThrow(DENIED);
+    await as(BOB, file("songs", BOB));
+    await as(BOB, song(BOB, BOB));
+
+    await expect(as(BOB, song(BOB, ALICE, "a.mp3"))).rejects.toThrow(DENIED);
+    await expect(as(BOB, file("songs", ALICE))).rejects.toThrow(DENIED);
     await expect(as(BOB, file("images", ALICE))).rejects.toThrow(DENIED);
+    await expect(as(null, file("songs", BOB, "anon"))).rejects.toThrow(DENIED);
+  });
+
+  it("limits free uploads, gives subscribers more, and frees the place again", async () => {
+    // Bob has one song from the test above, Alice one from the setup.
+    for (let n = 2; n <= 5; n++) await as(BOB, file("songs", BOB, `n${n}`));
+    await expect(as(BOB, file("songs", BOB, "n6"))).rejects.toThrow(DENIED);
+    await as(BOB, file("images", BOB, "still-fine"));
+
+    await as(BOB, `delete from storage.objects where name = '${BOB}/n5'`);
+    await as(BOB, file("songs", BOB, "n6"));
+
+    for (let n = 2; n <= 25; n++) await as(ALICE, file("songs", ALICE, `n${n}`));
+    await expect(as(ALICE, file("songs", ALICE, "n26"))).rejects.toThrow(DENIED);
+  });
+
+  it("stops all uploads before the free storage is full", async () => {
+    await db.exec(file("songs", "library", "huge", 800 * 1024 * 1024));
+    await expect(as(BOB, file("images", BOB, "late"))).rejects.toThrow(DENIED);
+    await db.exec("delete from storage.objects where name = 'library/huge'");
+    await as(BOB, file("images", BOB, "late"));
+  });
+
+  it("does not let an uploader claim a licence or hide a song", async () => {
+    for (const column of ["license", "source_url", "hidden"]) {
+      await expect(
+        as(
+          BOB,
+          `insert into songs (title, author, song_path, user_id, ${column})
+                 values ('T', 'A', '${BOB}/n2', '${BOB}', null)`
+        )
+      ).rejects.toThrow(DENIED);
+    }
+  });
+
+  it("lets only the uploader edit or delete a song", async () => {
+    const mine = `song_path = '${BOB}/x'`;
+    const title = async () =>
+      (await db.query<{ title: string }>(`select title from songs where ${mine}`)).rows;
+
+    await as(ALICE, `update songs set title = 'Stolen' where ${mine}`);
+    await as(ALICE, `delete from songs where ${mine}`);
+    expect(await title()).toEqual([{ title: "T" }]);
+
+    await as(BOB, `update songs set title = 'Mine', genre = 'Jazz' where ${mine}`);
+    expect(await title()).toEqual([{ title: "Mine" }]);
+    await as(BOB, `delete from songs where ${mine}`);
+    expect(await title()).toEqual([]);
+  });
+
+  it("shares a playlist only once its owner makes it public", async () => {
+    const seen = async (user: string | null) => [
+      await count(user, "playlists"),
+      await count(user, "playlist_songs"),
+    ];
+    expect(await seen(null)).toEqual([0, 0]);
+    await as(BOB, "update playlists set is_public = true");
+    expect(await seen(BOB)).toEqual([0, 0]);
+
+    await as(ALICE, "update playlists set is_public = true");
+    expect(await seen(null)).toEqual([1, 1]);
+    expect(await seen(BOB)).toEqual([1, 1]);
+
+    // Reading is all that sharing gives away.
+    await as(BOB, "update playlists set name = 'Mine now'");
+    await as(BOB, "delete from playlists");
+    await as(BOB, "delete from playlist_songs");
+    await expect(
+      as(BOB, "insert into playlist_songs (playlist_id, song_id) values (1, 1)")
+    ).rejects.toThrow(DENIED);
+    expect(await as(ALICE, "select name from playlists")).toEqual([{ name: "Mix" }]);
+
+    await as(ALICE, "update playlists set is_public = false");
+    expect(await seen(null)).toEqual([0, 0]);
+  });
+
+  it("removes everything of a deleted account and nothing of anyone else", async () => {
+    const id = "00000000-0000-0000-0000-00000000000d";
+    await db.exec(`
+      insert into auth.users values ('${id}', 'd@example.com');
+      insert into customers values ('${id}', 'cus_d');
+      insert into subscriptions (id, user_id, status) values ('sub_d', '${id}', 'canceled');
+      insert into playlists (user_id, name) values ('${id}', 'D');
+      insert into songs (title, author, song_path, user_id) values ('D', 'D', 'd', '${id}');
+      insert into liked_songs (user_id, song_id) values ('${id}', 1);
+    `);
+    const others = async () =>
+      (await db.query("select count(*) n from playlists where user_id = $1", [ALICE]))
+        .rows;
+    const before = await others();
+    await db.exec(`delete from auth.users where id = '${id}'`);
+
+    for (const table of ["songs", "playlists", "liked_songs", "subscriptions"]) {
+      const { rows } = await db.query(`select 1 from ${table} where user_id = $1`, [
+        id,
+      ]);
+      expect(rows, table).toEqual([]);
+    }
+    expect(
+      (await db.query("select 1 from customers where id = $1", [id])).rows
+    ).toEqual([]);
+    expect(await others()).toEqual(before);
   });
 
   it("still creates a profile when somebody signs up", async () => {

@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import getSongsByUserId from "@/actions/getSongsByUserId";
 import Page from "@/components/Page";
 import SignedIn from "@/components/SignedIn";
-import TrackList, { PlayAll } from "@/components/TrackList";
+import { PlayAll } from "@/components/TrackList";
 import UploadButton from "./components/UploadButton";
+import UploadList from "./components/UploadList";
 
 export const metadata: Metadata = { title: "Your uploads" };
 
@@ -25,7 +26,7 @@ const Library = async () => {
     >
       <SignedIn>
         {songs.length > 0 ? (
-          <TrackList songs={songs} />
+          <UploadList songs={songs} />
         ) : (
           <p className="text-muted">Songs you upload show up here.</p>
         )}

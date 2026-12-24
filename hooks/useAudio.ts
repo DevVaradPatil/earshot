@@ -99,6 +99,8 @@ export const usePreload = (nextUrl: string) => {
     const timer = setTimeout(() => {
       if (nextUrl === getAudio().src) return;
       const preloader = new Audio();
+      // Same as the player, or the browser would not reuse the download.
+      preloader.crossOrigin = "anonymous";
       preloader.preload = "auto";
       preloader.src = nextUrl;
     }, PRELOAD_AFTER_MS);

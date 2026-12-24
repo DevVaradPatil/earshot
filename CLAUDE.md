@@ -76,7 +76,16 @@ showing its credit (`SongCredit`, `/credits`). To add music: run the script, dep
 the local `media/public/library`, which git ignores, so never deploy it half empty.
 R2 is ruled out: it needs a payment method.
 
-Playlists keep membership in a `song_ids` array column, mutated read-modify-write with toggle semantics in `components/AddToPlaylist.tsx`.
+Playlist membership is the `playlist_songs` table; the old `song_ids` column is unused.
+Playlists are private until `is_public` is set, and then anyone with the link can read
+them. Writes go through the server actions in `actions/mutations.ts`.
+
+Everybody may upload 5 songs, subscribers 25. `upload_limit()` and `has_upload_room()`
+in the database decide, and also stop all uploads before the free 1 GB is full. A song
+row needs its file first. Whatever fails after an upload must delete the file again.
+
+`actions/deleteAccount.ts` ends the Stripe subscription, then deletes the login, and the
+rows cascade. A new table that belongs to a user needs `on delete cascade`.
 
 ### Playback
 
@@ -89,6 +98,11 @@ with a selector** — `usePlayer((s) => s.activeId)`, never `usePlayer()`.
 matters: load, seek, play. Never touch the element from a component; call a
 store action. Position is not in the store; read it with `usePlaybackClock`,
 low in the tree.
+
+`components/Visualizer.tsx` reads the sound through `libs/analyser.ts`, which listens to
+a copy (`captureStream`). Never route the element itself through Web Audio: iPhones then
+stop playing when the screen locks. The element asks with `crossOrigin`, so every host
+that serves songs must send `Access-Control-Allow-Origin` or nothing plays.
 
 Anything that starts a track goes through `start` in the store, which rewinds
 when the track is already active. Without that, repeat-one is silent.
@@ -109,6 +123,9 @@ feature did not need one.
 
 `hooks/useRoomChannel.ts` is the whole implementation. It opens one Supabase
 Realtime channel per room (`room:<CODE>`) carrying three things:
+
+`REACTION` broadcasts are the floating emoji. They come from other browsers, so
+`parseReaction` checks them, and nothing is stored.
 
 The channel is **private**. Joining inserts a `room_members` row, and the
 policies on `realtime.messages` and `messages` check it.
