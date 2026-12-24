@@ -15,6 +15,7 @@ import {
 } from "react-icons/lu";
 
 import Button from "./Button";
+import Highlight from "./Highlight";
 import IconButton from "./IconButton";
 import Logo from "./Logo";
 import useAuthModal from "@/hooks/useAuthModel";
@@ -42,12 +43,17 @@ const SidebarLink: React.FC<{ icon: IconType; label: string; href: string }> = (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex min-h-11 items-center gap-x-3 rounded-lg px-3 font-medium transition ${
-        active ? "bg-hover text-content" : "text-muted hover:text-content"
+      className={`group relative flex min-h-11 items-center gap-x-3 rounded-lg px-3 font-medium transition ${
+        active ? "text-content" : "text-muted hover:text-content"
       }`}
     >
-      <Icon size={20} className="shrink-0" aria-hidden="true" />
-      <span className="truncate">{label}</span>
+      {active && <Highlight group="sidebar" className="rounded-lg bg-hover" />}
+      <Icon
+        size={20}
+        className="relative shrink-0 transition group-hover:scale-110"
+        aria-hidden="true"
+      />
+      <span className="relative truncate">{label}</span>
     </Link>
   );
 };

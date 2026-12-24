@@ -4,6 +4,7 @@ import useAuthModal from "@/hooks/useAuthModel";
 import { useUser } from "@/hooks/useUser";
 import { useLikedSongs } from "@/hooks/useLikedSongs";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { LuHeart } from "react-icons/lu";
 
 import IconButton from "./IconButton";
@@ -20,11 +21,14 @@ const LikeButton: React.FC<LikeButtonProps> = ({ songId }) => {
   const { isLiked, toggleLike } = useLikedSongs();
 
   const liked = isLiked(songId);
+  // Only a press pops the heart, not the likes arriving with the page.
+  const [pressed, setPressed] = useState(false);
 
   const handleLike = async () => {
     if (!user) {
       return authModal.onOpen();
     }
+    setPressed(true);
     await toggleLike(songId);
     router.refresh();
   };
@@ -35,7 +39,11 @@ const LikeButton: React.FC<LikeButtonProps> = ({ songId }) => {
       label={liked ? "Remove from liked songs" : "Add to liked songs"}
       aria-pressed={liked}
       onClick={handleLike}
-      className={liked ? "text-active hover:text-active [&_svg]:fill-current" : ""}
+      className={
+        liked
+          ? `text-active hover:text-active [&_svg]:fill-current ${pressed ? "[&_svg]:animate-pop" : ""}`
+          : ""
+      }
     />
   );
 };

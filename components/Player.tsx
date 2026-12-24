@@ -1,5 +1,7 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { useCallback, useState } from "react";
 import { LuListMusic } from "react-icons/lu";
 
@@ -30,14 +32,25 @@ const TrackInfo: React.FC<{ song: Song; children?: React.ReactNode }> = ({
   song,
   children,
 }) => (
-  <>
-    <Cover item={song} sizes="48px" className="w-12" />
-    <span className="min-w-0 text-left">
-      <span className="block truncate font-medium">{song.title}</span>
-      <span className="block truncate text-sm text-muted">{song.author}</span>
-      {children}
-    </span>
-  </>
+  <span className="relative min-w-0 max-md:flex-1">
+    {/* The old song leaves upwards as the next one comes in. */}
+    <AnimatePresence mode="popLayout" initial={false}>
+      <m.span
+        key={song.id}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -14 }}
+        className="flex min-w-0 items-center gap-x-3"
+      >
+        <Cover item={song} sizes="48px" className="w-12" />
+        <span className="min-w-0 text-left">
+          <span className="block truncate font-medium">{song.title}</span>
+          <span className="block truncate text-sm text-muted">{song.author}</span>
+          {children}
+        </span>
+      </m.span>
+    </AnimatePresence>
+  </span>
 );
 
 const Player = () => {
@@ -65,7 +78,7 @@ const Player = () => {
   return (
     <section
       aria-label="Player"
-      className="relative shrink-0 border-t border-line bg-canvas"
+      className="relative shrink-0 animate-sheet-up border-t border-line bg-canvas"
     >
       <Queue isOpen={isQueueOpen} onClose={closeQueue} />
 

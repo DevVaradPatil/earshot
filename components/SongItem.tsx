@@ -3,6 +3,7 @@
 import { LuPlay } from "react-icons/lu";
 
 import Cover from "./Cover";
+import PlayingBars from "./PlayingBars";
 import usePlayer from "@/hooks/usePlayer";
 import { Song } from "@/types";
 
@@ -25,15 +26,19 @@ const SongItem: React.FC<SongItemProps> = ({ data, onClick, eager }) => {
         aria-label={`Play ${data.title} by ${data.author}`}
         aria-current={isActive ? "true" : undefined}
         onClick={() => onClick(data.id)}
-        className="group block w-full rounded-md text-left"
+        className="group block w-full rounded-md text-left transition active:scale-97"
       >
         <span className="relative block">
           <Cover item={data} sizes={CARD_SIZES} eager={eager} />
           <span
             aria-hidden="true"
-            className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-full bg-sun text-on-sun opacity-0 shadow-md transition group-hover:opacity-100 group-focus-visible:opacity-100"
+            className={`absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-full bg-sun text-on-sun shadow-md transition duration-200 ${
+              isActive
+                ? ""
+                : "translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
+            }`}
           >
-            <LuPlay size={20} fill="currentColor" />
+            {isActive ? <PlayingBars /> : <LuPlay size={20} fill="currentColor" />}
           </span>
         </span>
         <span

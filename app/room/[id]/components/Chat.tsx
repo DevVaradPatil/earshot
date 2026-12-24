@@ -59,8 +59,10 @@ const Chat: React.FC<ChatProps> = ({ messages, sendChat }) => {
           return (
             <li
               key={msg.id}
-              className={`max-w-[85%] rounded-2xl px-4 py-2 wrap-anywhere ${
-                isMine ? "self-end bg-primary text-on-primary" : "self-start bg-raised"
+              className={`max-w-[85%] animate-arrive rounded-2xl px-4 py-2 wrap-anywhere ${
+                isMine
+                  ? "origin-bottom-right self-end bg-primary text-on-primary"
+                  : "origin-bottom-left self-start bg-raised"
               }`}
             >
               <span className="block text-xs font-semibold">

@@ -12,7 +12,7 @@ export const buttonClass = (
   className?: string
 ) =>
   twMerge(
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 font-semibold transition active:scale-96 disabled:cursor-not-allowed disabled:opacity-50",
     VARIANTS[variant],
     className
   );

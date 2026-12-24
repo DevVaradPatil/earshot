@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 
 import type { SongPage, SongSort } from "@/actions/getSongPage";
 import Button from "@/components/Button";
+import Highlight from "@/components/Highlight";
 import { CardGrid } from "@/components/Page";
 import SongItem from "@/components/SongItem";
 import useOnPlay from "@/hooks/useOnPlay";
@@ -38,11 +39,12 @@ const FilterLink: React.FC<{ href: string; active: boolean; children: string }> 
     replace
     scroll={false}
     aria-current={active ? "true" : undefined}
-    className={`flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium transition ${
-      active ? "bg-primary text-on-primary" : "bg-raised hover:bg-hover"
+    className={`relative flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium transition ${
+      active ? "bg-raised text-on-primary" : "bg-raised hover:bg-hover"
     }`}
   >
-    {children}
+    {active && <Highlight group="genre" className="rounded-full bg-primary" />}
+    <span className="relative">{children}</span>
   </Link>
 );
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Cover from "./Cover";
+import PlayingBars from "./PlayingBars";
 import usePlayer from "@/hooks/usePlayer";
 import { formatTime } from "@/libs/helpers";
 import { Song } from "@/types";
@@ -22,7 +23,14 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick }) => {
       onClick={() => onClick(data.id)}
       className="flex w-full min-w-0 items-center gap-x-3 rounded-md p-2 text-left transition hover:bg-raised"
     >
-      <Cover item={data} sizes="48px" className="w-12" />
+      <span className="relative shrink-0">
+        <Cover item={data} sizes="48px" className="w-12" />
+        {isActive && (
+          <span className="absolute inset-0 flex animate-fade items-center justify-center rounded-md bg-black/55 text-sun">
+            <PlayingBars className="h-5 w-5" />
+          </span>
+        )}
+      </span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate font-medium ${isActive ? "text-active" : ""}`}>
           {data.title}

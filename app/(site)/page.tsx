@@ -7,6 +7,7 @@ import getSongs from "@/actions/getSongs";
 import { ArtistGrid } from "@/components/ArtistCard";
 import { CardGrid, Section } from "@/components/Page";
 import PlaylistCard from "@/components/PlaylistCard";
+import GenreTiles from "./components/GenreTiles";
 import ListenTogether from "./components/ListenTogether";
 import SongGrid from "./components/SongGrid";
 
@@ -25,7 +26,7 @@ export default async function Home() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-12 md:px-8">
+    <div className="page-in mx-auto w-full max-w-7xl px-4 pt-4 pb-12 md:px-8">
       <ListenTogether songs={songs} />
 
       {recentlyPlayed.length > 0 && (
@@ -63,6 +64,9 @@ export default async function Home() {
         ) : (
           <p className="text-muted">The library could not be loaded. Try again soon.</p>
         )}
+      </Section>
+      <Section title="Browse by genre">
+        <GenreTiles />
       </Section>
     </div>
   );
