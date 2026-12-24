@@ -59,6 +59,18 @@ const nextConfig = {
       { protocol: "https", hostname: "avatars.githubusercontent.com" },
     ],
   },
+  async redirects() {
+    return [
+      {
+        // The address before the app was called Earshot. Stripe webhooks and
+        // the daily health check may still go there, and follow no redirects.
+        source: "/:path((?!api/).*)",
+        has: [{ type: "host", value: "spotify-2-o.vercel.app" }],
+        destination: "https://earshot-music.vercel.app/:path",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
