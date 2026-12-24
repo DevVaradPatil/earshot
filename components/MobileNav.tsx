@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import Highlight from "./Highlight";
 import { NAV_ITEMS, isActiveRoute } from "./Sidebar";
 
 /** The sidebar's links, for screens too small to show it. */
@@ -25,7 +26,12 @@ const MobileNav = () => {
               active ? "font-semibold text-content" : "text-muted"
             }`}
           >
-            <Icon size={22} aria-hidden="true" />
+            <span className="relative flex h-7 w-14 items-center justify-center">
+              {active && (
+                <Highlight group="mobile-nav" className="rounded-full bg-hover" />
+              )}
+              <Icon size={22} className="relative" aria-hidden="true" />
+            </span>
             {label}
           </Link>
         );

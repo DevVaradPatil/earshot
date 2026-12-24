@@ -19,7 +19,7 @@ const IconButton: React.FC<IconButtonProps> = ({
     type="button"
     aria-label={label}
     className={twMerge(
-      "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:text-content disabled:opacity-30",
+      "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:text-content active:scale-90 disabled:opacity-30",
       className
     )}
     {...props}

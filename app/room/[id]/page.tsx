@@ -10,6 +10,7 @@ import { LuLink } from "react-icons/lu";
 
 import Button from "@/components/Button";
 import Cover from "@/components/Cover";
+import Highlight from "@/components/Highlight";
 import Input from "@/components/Input";
 import Page from "@/components/Page";
 import Rings from "@/components/Rings";
@@ -31,6 +32,7 @@ const Room = () => {
   const [searchedFor, setSearchedFor] = useState("");
 
   const { song } = useActiveSong();
+  const isPlaying = usePlayer((state) => state.isPlaying);
   const isBlocked = usePlayer((state) => state.isBlocked);
   const setIsPlaying = usePlayer((state) => state.setIsPlaying);
   const { status, messages, listeners, sendChat } = useRoomChannel(roomCode);
@@ -121,7 +123,14 @@ const Room = () => {
           people={listeners.map(({ user_id, name }) => ({ id: user_id, name }))}
           className="my-3 w-40 lg:my-5 lg:w-88"
         >
-          {song && <Cover item={song} sizes="9rem" className="h-full rounded-full" />}
+          {song && (
+            <Cover
+              key={song.id}
+              item={song}
+              sizes="9rem"
+              className={`h-full animate-disc rounded-full ${isPlaying ? "" : "[animation-play-state:paused]"}`}
+            />
+          )}
         </Rings>
 
         {isBlocked ? (
@@ -155,13 +164,14 @@ const Room = () => {
               aria-selected={activeTab === tab}
               aria-controls={`room-panel-${tab}`}
               onClick={() => setActiveTab(tab)}
-              className={`min-h-11 flex-1 rounded-full font-medium capitalize transition ${
-                activeTab === tab
-                  ? "bg-primary text-on-primary"
-                  : "text-muted hover:text-content"
+              className={`relative min-h-11 flex-1 rounded-full font-medium capitalize transition ${
+                activeTab === tab ? "text-on-primary" : "text-muted hover:text-content"
               }`}
             >
-              {tab}
+              {activeTab === tab && (
+                <Highlight group="room-tab" className="rounded-full bg-primary" />
+              )}
+              <span className="relative">{tab}</span>
             </button>
           ))}
         </div>

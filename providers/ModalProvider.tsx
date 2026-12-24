@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useState } from "react";
 
 import AuthModal from "@/components/AuthModal";
 import usePlaylistModal from "@/hooks/usePlaylistModal";
@@ -13,18 +14,25 @@ const PlaylistModal = dynamic(() => import("@/components/PlaylistModal"));
 const SubscribeModal = dynamic(() => import("@/components/SubscribeModal"));
 const UploadModal = dynamic(() => import("@/components/UploadModal"));
 
+/** True from the first opening on, so that closing can still be animated. */
+const useOpened = (isOpen: boolean) => {
+  const [opened, setOpened] = useState(isOpen);
+  if (isOpen && !opened) setOpened(true);
+  return opened || isOpen;
+};
+
 const ModalProvider: React.FC<{ products: ProductWithPrice[] }> = ({ products }) => {
-  const isPlaylistOpen = usePlaylistModal((state) => state.isOpen);
-  const isSubscribeOpen = useSubscribeModal((state) => state.isOpen);
-  const isUploadOpen = useUploadModal((state) => state.isOpen);
+  const showPlaylist = useOpened(usePlaylistModal((state) => state.isOpen));
+  const showSubscribe = useOpened(useSubscribeModal((state) => state.isOpen));
+  const showUpload = useOpened(useUploadModal((state) => state.isOpen));
 
   return (
     <>
       {/* Always present: it also listens for password reset links. */}
       <AuthModal />
-      {isUploadOpen && <UploadModal />}
-      {isSubscribeOpen && <SubscribeModal products={products} />}
-      {isPlaylistOpen && <PlaylistModal />}
+      {showUpload && <UploadModal />}
+      {showSubscribe && <SubscribeModal products={products} />}
+      {showPlaylist && <PlaylistModal />}
     </>
   );
 };

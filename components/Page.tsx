@@ -18,7 +18,7 @@ const Page: React.FC<PageProps> = ({
   actions,
   children,
 }) => (
-  <div className="mx-auto w-full max-w-7xl px-4 pt-2 pb-12 md:px-8">
+  <div className="page-in mx-auto w-full max-w-7xl px-4 pt-2 pb-12 md:px-8">
     <header className="mb-6 flex flex-col gap-x-6 gap-y-4 sm:flex-row sm:items-end">
       {cover}
       <div className="min-w-0 flex-1">

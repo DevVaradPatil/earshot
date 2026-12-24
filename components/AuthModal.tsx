@@ -60,6 +60,26 @@ const AuthModal = () => {
     return () => data.subscription.unsubscribe();
   }, [supabaseClient, onOpen]);
 
+  // Google, GitHub and email links come back with a code or an error in the
+  // address. If that did not end in a session, say so instead of nothing.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const reason =
+      url.searchParams.get("error_description") ??
+      new URLSearchParams(url.hash.slice(1)).get("error_description");
+    if (!reason && !url.searchParams.has("code")) return;
+
+    supabaseClient.auth.getSession().then(({ data }) => {
+      for (const name of ["code", "error", "error_code", "error_description"]) {
+        url.searchParams.delete(name);
+      }
+      window.history.replaceState(null, "", url.pathname + url.search);
+      if (data.session) return;
+      setProblem(reason ?? "That login did not finish. Please try again here.");
+      onOpen();
+    });
+  }, [supabaseClient, onOpen]);
+
   // Logging in closes the form, wherever it happened. A reset link also logs
   // in, but there the password still has to be chosen.
   useEffect(() => {

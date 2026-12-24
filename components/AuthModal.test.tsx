@@ -17,6 +17,7 @@ const auth = {
   signInWithOAuth: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   updateUser: vi.fn(),
+  getSession: vi.fn(async () => ({ data: { session } })),
 };
 const supabaseClient = { auth };
 const refresh = vi.fn();
@@ -37,7 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   session = null;
   for (const [name, method] of Object.entries(auth)) {
-    if (name !== "onAuthStateChange")
+    if (name !== "onAuthStateChange" && name !== "getSession")
       method.mockResolvedValue({ error: null } as never);
   }
   useAuthModal.setState({ isOpen: true });
@@ -91,6 +92,19 @@ describe("AuthModal", () => {
     await fill("Email", "a@example.com");
     await press("Email me a login link instead");
     expect(auth.signInWithOtp).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["/?code=lost", "That login did not finish"],
+    ["/all?genre=Jazz&error=access_denied&error_description=Denied", "Denied"],
+    ["/#error=access_denied&error_description=Link+expired", "Link expired"],
+  ])("explains a login that came back without a session: %s", async (path, message) => {
+    useAuthModal.setState({ isOpen: false });
+    window.history.replaceState(null, "", path);
+    render(<AuthModal />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(window.location.href).not.toMatch(/code|error/);
+    expect(window.location.search).toBe(path.includes("genre") ? "?genre=Jazz" : "");
   });
 
   it("asks for a new password after a reset link, although it logs in", async () => {

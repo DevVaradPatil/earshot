@@ -31,7 +31,7 @@ const Cover: React.FC<CoverProps> = ({ item, sizes, className, eager }) => {
         sizes={sizes}
         loading={eager ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : "auto"}
-        className="object-cover"
+        className="object-cover transition duration-500 ease-out group-hover:scale-105"
       />
     </span>
   );

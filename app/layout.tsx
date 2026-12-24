@@ -8,6 +8,7 @@ import "./globals.css";
 import getActiveProductsWithPrices from "@/actions/getActiveProductsWithPrices";
 import getPlaylists from "@/actions/getPlaylists";
 import MobileNav from "@/components/MobileNav";
+import PageTransitions from "@/components/PageTransitions";
 import Player from "@/components/Player";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import Sidebar from "@/components/Sidebar";
@@ -15,6 +16,7 @@ import TopBar from "@/components/TopBar";
 import { LikedSongsProvider } from "@/hooks/useLikedSongs";
 import { getURL } from "@/libs/helpers";
 import ModalProvider from "@/providers/ModalProvider";
+import MotionProvider from "@/providers/MotionProvider";
 import SupabaseProvider from "@/providers/SupabaseProvider";
 import ToasterProvider from "@/providers/ToasterProvider";
 import UserProvider from "@/providers/UserProvider";
@@ -71,30 +73,33 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SupabaseProvider>
           <UserProvider>
             <LikedSongsProvider>
-              <ModalProvider products={products} />
-              <a
-                href="#main-content"
-                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:font-semibold focus:text-on-primary"
-              >
-                Skip to content
-              </a>
-              <div className="flex h-dvh flex-col">
-                <div className="flex min-h-0 flex-1">
-                  <Sidebar playlists={playlists} />
-                  <div className="flex min-w-0 flex-1 flex-col bg-surface md:rounded-tl-2xl">
-                    <TopBar />
-                    <main
-                      id="main-content"
-                      tabIndex={-1}
-                      className="min-h-0 flex-1 overflow-y-auto outline-none"
-                    >
-                      {children}
-                    </main>
+              <MotionProvider>
+                <PageTransitions />
+                <ModalProvider products={products} />
+                <a
+                  href="#main-content"
+                  className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:font-semibold focus:text-on-primary"
+                >
+                  Skip to content
+                </a>
+                <div className="flex h-dvh flex-col">
+                  <div className="flex min-h-0 flex-1">
+                    <Sidebar playlists={playlists} />
+                    <div className="flex min-w-0 flex-1 flex-col bg-surface md:rounded-tl-2xl">
+                      <TopBar />
+                      <main
+                        id="main-content"
+                        tabIndex={-1}
+                        className="min-h-0 flex-1 overflow-y-auto outline-none"
+                      >
+                        {children}
+                      </main>
+                    </div>
                   </div>
+                  <Player />
+                  <MobileNav />
                 </div>
-                <Player />
-                <MobileNav />
-              </div>
+              </MotionProvider>
             </LikedSongsProvider>
           </UserProvider>
         </SupabaseProvider>
