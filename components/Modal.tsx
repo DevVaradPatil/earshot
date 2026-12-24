@@ -1,6 +1,7 @@
-import React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { IoMdClose } from "react-icons/io";
+import { LuX } from "react-icons/lu";
+
+import IconButton from "./IconButton";
 
 interface ModalProps {
   isOpen: boolean;
@@ -16,32 +17,22 @@ const Modal: React.FC<ModalProps> = ({
   title,
   description,
   children,
-}) => {
-  return (
-    <Dialog.Root open={isOpen} defaultOpen={isOpen} onOpenChange={onChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="bg-surface/90 backdrop-blur-sm fixed inset-0 z-[60]" />
-        <Dialog.Content className="fixed z-[60] drop-shadow-md border border-neutral-700 top-[50%] left-[50%] max-h-full h-full md:h-auto overflow-y-auto md:max-h-[85vh] w-full md:w-[90vw] md:max-w-[450px] translate-x-[-50%] translate-y-[-50%] rounded-md bg-surface-raised p-[25px] focus:outline-none ">
-          <Dialog.Title className="text-xl text-center font-bold mb-4">
-            {title}
-          </Dialog.Title>
-          <Dialog.Description className=" mb-5 text-sm leading-normal text-center">
-            {description}
-          </Dialog.Description>
-          <div>{children}</div>
-
-          <Dialog.Close asChild>
-            <button
-              aria-label="Close"
-              className="text-content-muted hover:text-white absolute top-[10px] right-[10px] inline-flex h-[25px] w-[25px] appearance-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
-            >
-              <IoMdClose aria-hidden="true" />
-            </button>
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-};
+}) => (
+  <Dialog.Root open={isOpen} onOpenChange={onChange}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-60 bg-black/50" />
+      <Dialog.Content className="fixed inset-x-0 bottom-0 z-60 max-h-[90dvh] overflow-y-auto rounded-t-2xl bg-surface p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-content shadow-xl outline-none data-[state=open]:animate-sheet-up md:inset-auto md:top-1/2 md:left-1/2 md:w-[26rem] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:data-[state=open]:animate-none">
+        <Dialog.Title className="pr-10 text-xl font-bold">{title}</Dialog.Title>
+        <Dialog.Description className="mt-1 mb-5 text-sm text-muted">
+          {description}
+        </Dialog.Description>
+        {children}
+        <Dialog.Close asChild>
+          <IconButton icon={LuX} label="Close" className="absolute top-3 right-3" />
+        </Dialog.Close>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+);
 
 export default Modal;

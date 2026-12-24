@@ -1,19 +1,138 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-html,
-body,
+/*
+ * Earshot's colours. Light is the default, dark follows the device setting.
+ * Components only use the names below, so both themes come for free.
+ */
 :root {
-  height: 100%;
-  background-color: black;
-  color-scheme: dark;
+  color-scheme: light dark;
+
+  --canvas: #dfebf7; /* sidebar, player, top-level frame */
+  --surface: #f6fafe; /* page */
+  --raised: #e6eff9; /* cards, fields, rows under the pointer */
+  --hover: #d3e2f2;
+  --line: #bfd1e6;
+
+  --content: #17203d;
+  --muted: #45517c;
+  --subtle: #5a678f;
+
+  --primary: #17203d; /* main buttons and filled tracks */
+  --on-primary: #ffffff;
+  --active: #2b4bc4; /* what is playing or selected, and focus outlines */
+  --danger: #a8231c;
+
+  /* The sound itself: play buttons and the middle of the rings. */
+  --sun: #ffdf3d;
+  --on-sun: #17203d;
+
+  --ring-1: #c9dff4;
+  --ring-2: #a9ccec;
+  --ring-3: #86b4e2;
 }
-.css-selector {
-  /* Was a four-colour gradient animating on a 45s infinite loop on every
-     page — dated, and a continuous repaint behind all content. A static
-     wash keeps the depth without the cost. */
-  background: linear-gradient(180deg, #1f5c3a 0%, #16412c 45%, transparent 100%);
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0a1024;
+    --surface: #111933;
+    --raised: #1b2546;
+    --hover: #27335c;
+    --line: #2f3c69;
+
+    --content: #f3f7ff;
+    --muted: #b9c5e6;
+    --subtle: #97a5cf;
+
+    --primary: #f3f7ff;
+    --on-primary: #17203d;
+    --active: #ffdf3d;
+    --danger: #ffb4ab;
+
+    --ring-1: #18234a;
+    --ring-2: #203163;
+    --ring-3: #2c4583;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-content: var(--content);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-active: var(--active);
+  --color-danger: var(--danger);
+  --color-sun: var(--sun);
+  --color-on-sun: var(--on-sun);
+  --color-ring-1: var(--ring-1);
+  --color-ring-2: var(--ring-2);
+  --color-ring-3: var(--ring-3);
+
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-heading), system-ui, sans-serif;
+
+  --animate-sheet-up: sheet-up 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-shimmer: shimmer 1.6s infinite;
+  --animate-ripple: ripple 1.4s ease-out both;
+
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes ripple {
+    from {
+      transform: scale(0.35);
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(1);
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    background-color: var(--canvas);
+    color: var(--content);
+  }
+
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  /* One focus outline for everything, so no control can miss it. */
+  :focus-visible {
+    outline: 2px solid var(--active);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/* The wide lettering, for the logo and headings only. */
+@utility font-wide {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 @media (prefers-reduced-motion: reduce) {

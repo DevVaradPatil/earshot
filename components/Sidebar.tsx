@@ -1,68 +1,109 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HiHome } from "react-icons/hi";
-import { BiSearch } from "react-icons/bi";
-import { MdLibraryMusic } from "react-icons/md";
-import Box from "./Box";
-import SidebarItem from "./SidebarItem";
-import Library from "./Library";
-import { Song } from "@/types";
-import { ImHeadphones } from "react-icons/im";
+import type { IconType } from "react-icons";
+import {
+  LuCompass,
+  LuHeart,
+  LuHouse,
+  LuListMusic,
+  LuPlus,
+  LuSearch,
+  LuUpload,
+  LuUsers,
+} from "react-icons/lu";
 
-interface SidebarProps {
-  children: React.ReactNode;
-  songs: Song[];
-}
+import Button from "./Button";
+import IconButton from "./IconButton";
+import Logo from "./Logo";
+import useAuthModal from "@/hooks/useAuthModel";
+import usePlaylistModal from "@/hooks/usePlaylistModal";
+import { useUser } from "@/hooks/useUser";
+import { Playlist } from "@/types";
 
 export const NAV_ITEMS = [
-  { icon: HiHome, label: "Home", href: "/" },
-  { icon: BiSearch, label: "Search", href: "/search" },
-  { icon: MdLibraryMusic, label: "Explore", href: "/all" },
-  { icon: ImHeadphones, label: "Rooms", href: "/music-room" },
+  { icon: LuHouse, label: "Home", href: "/" },
+  { icon: LuSearch, label: "Search", href: "/search" },
+  { icon: LuCompass, label: "Explore", href: "/all" },
+  { icon: LuUsers, label: "Rooms", href: "/music-room" },
 ];
 
 export const isActiveRoute = (pathname: string, href: string) =>
   pathname === href || (href === "/music-room" && pathname.startsWith("/room/"));
 
-const Sidebar: React.FC<SidebarProps> = ({ children, songs }) => {
-  const pathname = usePathname();
+const SidebarLink: React.FC<{ icon: IconType; label: string; href: string }> = ({
+  icon: Icon,
+  label,
+  href,
+}) => {
+  const active = isActiveRoute(usePathname(), href);
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-11 items-center gap-x-3 rounded-lg px-3 font-medium transition ${
+        active ? "bg-hover text-content" : "text-muted hover:text-content"
+      }`}
+    >
+      <Icon size={20} className="shrink-0" aria-hidden="true" />
+      <span className="truncate">{label}</span>
+    </Link>
+  );
+};
+
+/** Desktop navigation. Phones get MobileNav instead. */
+const Sidebar: React.FC<{ playlists: Playlist[] }> = ({ playlists }) => {
+  const { user, isLoading } = useUser();
+  const openAuth = useAuthModal((state) => state.onOpen);
+  const openPlaylist = usePlaylistModal((state) => state.onOpen);
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:font-semibold focus:text-black"
-      >
-        Skip to content
-      </a>
-      <aside
-        aria-label="Library and navigation"
-        className="hidden md:flex flex-col gap-y-2 bg-canvas h-full w-[300px] p-2"
-      >
-        <Box>
-          <nav aria-label="Main" className="flex flex-col gap-y-4 px-5 py-4">
-            {NAV_ITEMS.map((item) => (
-              <SidebarItem
-                key={item.href}
-                {...item}
-                active={isActiveRoute(pathname, item.href)}
-              />
-            ))}
-          </nav>
-        </Box>
-        <Box className="overflow-y-auto h-full">
-          <Library songs={songs} />
-        </Box>
-      </aside>
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="h-full flex-1 md:pr-2 overflow-y-auto md:py-2"
-      >
-        {children}
-      </main>
-    </div>
+    <aside
+      aria-label="Library and navigation"
+      className="hidden w-64 shrink-0 flex-col overflow-y-auto p-3 md:flex"
+    >
+      <Link href="/" className="mb-3 flex min-h-11 w-fit items-center rounded-lg px-3">
+        <Logo className="text-2xl" />
+      </Link>
+      <nav aria-label="Main">
+        {NAV_ITEMS.map((item) => (
+          <SidebarLink key={item.href} {...item} />
+        ))}
+      </nav>
+
+      <div className="mt-6 mb-1 flex min-h-11 items-center justify-between pl-3">
+        <h2 className="text-sm font-semibold text-muted">Your library</h2>
+        {user && (
+          <IconButton icon={LuPlus} label="New playlist" onClick={openPlaylist} />
+        )}
+      </div>
+      {user ? (
+        <nav aria-label="Your library">
+          <SidebarLink icon={LuHeart} label="Liked songs" href="/liked" />
+          <SidebarLink icon={LuUpload} label="Your uploads" href="/library" />
+          {playlists.map((playlist) => (
+            <SidebarLink
+              key={playlist.id}
+              icon={LuListMusic}
+              label={playlist.name}
+              href={`/playlist/${playlist.id}`}
+            />
+          ))}
+        </nav>
+      ) : (
+        !isLoading && (
+          <div className="px-3">
+            <p className="mb-4 text-sm text-muted">
+              Log in to like songs, make playlists and join rooms.
+            </p>
+            <Button variant="secondary" onClick={openAuth} className="bg-hover">
+              Log in
+            </Button>
+          </div>
+        )
+      )}
+    </aside>
   );
 };
 

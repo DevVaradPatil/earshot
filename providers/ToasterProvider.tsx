@@ -7,8 +7,8 @@ const ToasterProvider = () => {
     <Toaster
       toastOptions={{
         style: {
-          background: "#333",
-          color: "#fff",
+          background: "var(--primary)",
+          color: "var(--on-primary)",
         },
       }}
     />

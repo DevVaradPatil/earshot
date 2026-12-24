@@ -1,0 +1,36 @@
+"use client";
+
+import Image from "next/image";
+import { twMerge } from "tailwind-merge";
+
+import useLoadImage from "@/hooks/useLoadImage";
+
+interface CoverProps {
+  item: { image_path: string | null } | null;
+  /** How wide it is drawn, so the browser fetches the right size. */
+  sizes: string;
+  className?: string;
+}
+
+/** Square artwork. Decorative: the title is always written next to it. */
+const Cover: React.FC<CoverProps> = ({ item, sizes, className }) => {
+  const url = useLoadImage(item);
+  return (
+    <span
+      className={twMerge(
+        "relative block aspect-square shrink-0 overflow-hidden rounded-md bg-raised",
+        className
+      )}
+    >
+      <Image
+        src={url || "/images/cover.png"}
+        alt=""
+        fill
+        sizes={sizes}
+        className="object-cover"
+      />
+    </span>
+  );
+};
+
+export default Cover;

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Modal from "./Modal";
-import Input from "./Input";
+import { Field } from "./Input";
 import Button from "./Button";
 import {
   buildObjectKey,
@@ -91,7 +91,7 @@ const PlaylistModal = () => {
 
       router.refresh();
       setIsLoading(false);
-      toast.success("Playlist created!"); // Updated success message
+      toast.success("Playlist created");
       reset();
       playlistModal.onClose();
     } catch (error) {
@@ -103,37 +103,34 @@ const PlaylistModal = () => {
 
   return (
     <Modal
-      title="Create a Playlist"
-      description="Enter playlist details"
+      title="New playlist"
+      description="Give it a name and a cover."
       isOpen={playlistModal.isOpen}
       onChange={onChange}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-y-4">
-        <Input
+        <Field
           id="name"
+          label="Name"
           disabled={isLoading}
           {...register("name", { required: true })}
-          placeholder="Playlist Name"
         />
-        <Input
+        <Field
           id="desc"
+          label="Description"
           disabled={isLoading}
           {...register("desc", { required: true })}
-          placeholder="Playlist description"
         />
-        <div>
-          <div className="pb-1">Select an image</div>
-          <Input
-            id="image"
-            type="file"
-            disabled={isLoading}
-            accept="image/*"
-            {...register("image", { required: true })}
-          />
-        </div>
-
+        <Field
+          id="image"
+          label="Cover image"
+          type="file"
+          disabled={isLoading}
+          accept="image/*"
+          {...register("image", { required: true })}
+        />
         <Button disabled={isLoading} type="submit">
-          {isLoading ? "Creating..." : "Create"}
+          {isLoading ? "Creating…" : "Create playlist"}
         </Button>
       </form>
     </Modal>

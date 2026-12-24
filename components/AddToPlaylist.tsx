@@ -3,18 +3,14 @@ import useAuthModal from "@/hooks/useAuthModel";
 import { useUser } from "@/hooks/useUser";
 import { Playlist } from "@/types";
 import { useSupabaseClient } from "@/hooks/useSupabase";
-import Image from "next/image";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { togglePlaylistSong } from "@/actions/mutations";
 import toast from "react-hot-toast";
-import {
-  AiOutlineCheck,
-  AiOutlinePlus,
-  AiTwotoneCheckCircle,
-  AiTwotonePlusCircle,
-} from "react-icons/ai";
-import { MdPlaylistAdd } from "react-icons/md";
+import { LuCheck, LuListPlus, LuPlus } from "react-icons/lu";
+
+import Cover from "./Cover";
+import IconButton from "./IconButton";
 
 interface AddToPlaylistProps {
   songId: number | undefined;
@@ -87,13 +83,7 @@ const AddToPlaylist: React.FC<AddToPlaylistProps> = ({ songId }) => {
 
   return (
     <>
-      <button
-        className="flex h-11 w-11 shrink-0 items-center justify-center text-content-muted hover:text-white rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        onClick={openModal}
-        aria-label="Add to playlist"
-      >
-        <MdPlaylistAdd size={26} aria-hidden="true" />
-      </button>
+      <IconButton icon={LuListPlus} label="Add to playlist" onClick={openModal} />
 
       <Modal
         title="Add to playlist"
@@ -107,38 +97,24 @@ const AddToPlaylist: React.FC<AddToPlaylistProps> = ({ songId }) => {
       >
         <ul className="flex flex-col gap-3">
           {playlists.map((playlist) => {
-            const { data: imageData } = supabaseClient.storage
-              .from("images")
-              .getPublicUrl(playlist.image_path ?? "");
             const isAdded = membership.has(playlist.id);
-
             return (
-              <li
-                key={playlist.id}
-                className="text-white w-full flex justify-between items-center"
-              >
-                <div className="flex items-center justify-center gap-2">
-                  <div className="relative rounded-md min-h-[48px] min-w-[48px] overflow-hidden">
-                    <Image
-                      src={imageData.publicUrl}
-                      alt=""
-                      fill
-                      sizes="48px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <span className="mr-2">{playlist.name}</span>
-                </div>
-                <button
-                  onClick={() => handleAddToPlaylist(playlist.id)}
-                  aria-label={
+              <li key={playlist.id} className="flex items-center gap-3">
+                <Cover item={playlist} sizes="48px" className="w-12" />
+                <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
+                <IconButton
+                  icon={isAdded ? LuCheck : LuPlus}
+                  label={
                     isAdded ? `Remove from ${playlist.name}` : `Add to ${playlist.name}`
                   }
                   aria-pressed={isAdded}
-                  className=" bg-accent hover:bg-accent-hover text-white p-1 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised"
-                >
-                  {isAdded ? <AiOutlineCheck size={20} /> : <AiOutlinePlus size={20} />}
-                </button>
+                  onClick={() => handleAddToPlaylist(playlist.id)}
+                  className={
+                    isAdded
+                      ? "bg-primary text-on-primary hover:text-on-primary"
+                      : "bg-raised text-content"
+                  }
+                />
               </li>
             );
           })}

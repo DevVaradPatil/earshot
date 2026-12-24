@@ -1,10 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { useCallback, useState } from "react";
-import { MdQueueMusic } from "react-icons/md";
+import { LuListMusic } from "react-icons/lu";
 
 import AddToPlaylist from "./AddToPlaylist";
+import Cover from "./Cover";
+import IconButton from "./IconButton";
 import LikeButton from "./LikeButton";
 import NowPlaying from "./NowPlaying";
 import {
@@ -18,7 +19,6 @@ import Queue from "./Queue";
 import SongCredit from "./SongCredit";
 import useActiveSong from "@/hooks/useActiveSong";
 import { useAudio, usePreload } from "@/hooks/useAudio";
-import useLoadImage from "@/hooks/useLoadImage";
 import useLoadSongUrl from "@/hooks/useLoadSongUrl";
 import useMediaSession from "@/hooks/useMediaSession";
 import usePlayer from "@/hooks/usePlayer";
@@ -26,26 +26,19 @@ import usePlayerShortcuts from "@/hooks/usePlayerShortcuts";
 import useRecordPlay from "@/hooks/useRecordPlay";
 import { Song } from "@/types";
 
-const TrackInfo: React.FC<{ song: Song }> = ({ song }) => {
-  const artwork = useLoadImage(song);
-  return (
-    <>
-      <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md">
-        <Image
-          src={artwork || "/images/music.png"}
-          alt=""
-          fill
-          sizes="48px"
-          className="object-cover"
-        />
-      </span>
-      <span className="min-w-0 text-left">
-        <span className="block truncate font-medium text-white">{song.title}</span>
-        <span className="block truncate text-sm text-content-muted">{song.author}</span>
-      </span>
-    </>
-  );
-};
+const TrackInfo: React.FC<{ song: Song; children?: React.ReactNode }> = ({
+  song,
+  children,
+}) => (
+  <>
+    <Cover item={song} sizes="48px" className="w-12" />
+    <span className="min-w-0 text-left">
+      <span className="block truncate font-medium">{song.title}</span>
+      <span className="block truncate text-sm text-muted">{song.author}</span>
+      {children}
+    </span>
+  </>
+);
 
 const Player = () => {
   const { song, nextSong } = useActiveSong();
@@ -70,7 +63,10 @@ const Player = () => {
   if (!song) return null;
 
   return (
-    <section aria-label="Player" className="relative shrink-0 bg-canvas">
+    <section
+      aria-label="Player"
+      className="relative shrink-0 border-t border-line bg-canvas"
+    >
       <Queue isOpen={isQueueOpen} onClose={closeQueue} />
 
       {/* Phones: a compact bar that opens the full-screen player. */}
@@ -80,7 +76,7 @@ const Player = () => {
           <button
             onClick={() => setIsExpanded(true)}
             aria-label={`Open player: ${song.title} by ${song.author}`}
-            className="flex min-w-0 flex-1 items-center gap-x-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex min-w-0 flex-1 items-center gap-x-3 rounded-md"
           >
             <TrackInfo song={song} />
           </button>
@@ -98,30 +94,30 @@ const Player = () => {
         />
       </div>
 
-      <div className="hidden grid-cols-[1fr_minmax(0,40rem)_1fr] items-center gap-x-4 px-4 py-2 md:grid">
+      <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] items-center gap-x-4 px-4 py-2 md:grid">
         <div className="flex min-w-0 items-center gap-x-3">
-          <TrackInfo song={song} />
+          <TrackInfo song={song}>
+            <SongCredit song={song} />
+          </TrackInfo>
           <LikeButton songId={song.id} />
-          <SongCredit song={song} className="hidden shrink-0 xl:block" />
         </div>
         <div className="flex flex-col items-center">
           <Transport />
           <SeekBar />
         </div>
         <div className="flex items-center justify-end gap-x-1">
-          <button
-            onClick={toggleQueue}
-            aria-label="Queue"
+          <IconButton
+            icon={LuListMusic}
+            label="Queue"
             aria-expanded={isQueueOpen}
             title="Queue (Q)"
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              isQueueOpen ? "text-accent" : "text-content-muted hover:text-white"
-            }`}
-          >
-            <MdQueueMusic size={24} aria-hidden="true" />
-          </button>
+            onClick={toggleQueue}
+            className={isQueueOpen ? "bg-hover text-active hover:text-active" : ""}
+          />
           <AddToPlaylist songId={song.id} />
-          <VolumeControl />
+          <div className="hidden lg:block">
+            <VolumeControl />
+          </div>
         </div>
       </div>
     </section>

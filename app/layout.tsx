@@ -1,63 +1,97 @@
 import { Analytics } from "@vercel/analytics/react";
-import Sidebar from "@/components/Sidebar";
-import "./globals.css";
-import "./styles.css";
-import type { Metadata, Viewport } from "next";
-import { Figtree } from "next/font/google";
-import { preconnect } from "react-dom";
-import SupabaseProvider from "@/providers/SupabaseProvider";
-import UserProvider from "@/providers/UserProvider";
-import ModalProvider from "@/providers/ModalProvider";
-import ToasterProvider from "@/providers/ToasterProvider";
-import { LikedSongsProvider } from "@/hooks/useLikedSongs";
-import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
-import getSongsByUserId from "@/actions/getSongsByUserId";
-import Player from "@/components/Player";
-import MobileNav from "@/components/MobileNav";
-import getActiveProductsWithPrices from "@/actions/getActiveProductsWithPrices";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import type { Metadata, Viewport } from "next";
+import { Anybody, Onest } from "next/font/google";
+import { preconnect } from "react-dom";
 
-const font = Figtree({ subsets: ["latin"] });
+import "./globals.css";
+import getActiveProductsWithPrices from "@/actions/getActiveProductsWithPrices";
+import getPlaylists from "@/actions/getPlaylists";
+import MobileNav from "@/components/MobileNav";
+import Player from "@/components/Player";
+import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
+import Sidebar from "@/components/Sidebar";
+import TopBar from "@/components/TopBar";
+import { LikedSongsProvider } from "@/hooks/useLikedSongs";
+import { getURL } from "@/libs/helpers";
+import ModalProvider from "@/providers/ModalProvider";
+import SupabaseProvider from "@/providers/SupabaseProvider";
+import ToasterProvider from "@/providers/ToasterProvider";
+import UserProvider from "@/providers/UserProvider";
+
+const body = Onest({ subsets: ["latin"], variable: "--font-body" });
+const heading = Anybody({
+  subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-heading",
+});
+
+const description =
+  "Listen to music together. Start a room, share the code, and everyone hears the same song at the same time.";
 
 export const metadata: Metadata = {
-  title: "Spotify 2.O",
-  description: "Listen to Music of Your Taste",
+  metadataBase: new URL(getURL()),
+  title: { default: "Earshot: listen together", template: "%s | Earshot" },
+  description,
+  applicationName: "Earshot",
   manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Spotify 2.O",
-  },
+  openGraph: { siteName: "Earshot", type: "website", description },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Earshot" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#22c55e",
+  // The two --canvas colours, so the browser's own bars match the page.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#dfebf7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1024" },
+  ],
   width: "device-width",
   initialScale: 1,
-  // The player is fixed to the bottom edge, so it needs the safe area on
-  // notched devices when installed to the home screen.
+  // The player sits at the bottom edge, so it needs the safe area on notched
+  // phones when installed to the home screen.
   viewportFit: "cover",
 };
 
-// Per-user data — fetches the sidebar's per-user song list, so this must not be cached across visitors.
+// The sidebar shows the visitor's own playlists, so this is never shared.
 export const revalidate = 0;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Songs stream from here, so have the connection open before the first play.
-  preconnect(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+  preconnect(process.env.NEXT_PUBLIC_MEDIA_URL!);
 
-  const userSongs = await getSongsByUserId();
-  const products = await getActiveProductsWithPrices();
+  const [playlists, products] = await Promise.all([
+    getPlaylists(),
+    getActiveProductsWithPrices(),
+  ]);
+
   return (
-    <html lang="en">
-      <body className={font.className}>
+    <html lang="en" className={`${body.variable} ${heading.variable}`}>
+      <body className="font-sans antialiased">
         <ToasterProvider />
         <SupabaseProvider>
           <UserProvider>
             <LikedSongsProvider>
               <ModalProvider products={products} />
+              <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:font-semibold focus:text-on-primary"
+              >
+                Skip to content
+              </a>
               <div className="flex h-dvh flex-col">
-                <Sidebar songs={userSongs}>{children}</Sidebar>
+                <div className="flex min-h-0 flex-1">
+                  <Sidebar playlists={playlists} />
+                  <div className="flex min-w-0 flex-1 flex-col bg-surface md:rounded-tl-2xl">
+                    <TopBar />
+                    <main
+                      id="main-content"
+                      tabIndex={-1}
+                      className="min-h-0 flex-1 overflow-y-auto outline-none"
+                    >
+                      {children}
+                    </main>
+                  </div>
+                </div>
                 <Player />
                 <MobileNav />
               </div>

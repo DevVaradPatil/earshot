@@ -1,65 +1,69 @@
-import getSongs from "@/actions/getSongs";
-import Header from "@/components/Header";
-import ListItem from "@/components/ListItem";
-import PageContent from "./components/PageContent";
-import PlaylistContent from "./components/PlaylistContent";
-import getPlaylists from "@/actions/getPlaylists";
-import RandomButton from "@/components/RandomButton";
-import getRecentlyPlayed from "@/actions/getRecentlyPlayed";
+import Link from "next/link";
+
 import getFollowedArtists from "@/actions/getFollowedArtists";
-import ArtistRow from "./components/ArtistRow";
+import getPlaylists from "@/actions/getPlaylists";
+import getRecentlyPlayed from "@/actions/getRecentlyPlayed";
+import getSongs from "@/actions/getSongs";
+import { ArtistGrid } from "@/components/ArtistCard";
+import { CardGrid, Section } from "@/components/Page";
+import PlaylistCard from "@/components/PlaylistCard";
+import ListenTogether from "./components/ListenTogether";
+import SongGrid from "./components/SongGrid";
 
 export default async function Home() {
-  // Run in parallel: these were sequential awaits, so the page waited for the
-  // sum of every query rather than the slowest one.
   const [songs, playlists, recentlyPlayed, followedArtists] = await Promise.all([
     getSongs(),
     getPlaylists(),
     getRecentlyPlayed(),
     getFollowedArtists(),
   ]);
+
+  // Songs arrive a release at a time, so without this the row repeats itself.
+  const artists = new Set<string>();
+  const oneEach = songs.filter(
+    ({ author }) => !artists.has(author) && artists.add(author)
+  );
+
   return (
-    <div className="bg-surface rounded-b-lg md:rounded-lg  h-full w-full overflow-hidden overflow-y-auto">
-      <Header>
-        <div className="mb-2">
-          <h1 className="text-white text-3xl font-semibold">Welcome back</h1>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 mt-4">
-            <ListItem
-              image="/images/liked.png"
-              name="Liked Songs"
-              href="/liked"
-              index={0}
-            />
-            <ListItem
-              image="/images/music.png"
-              name="Your Library"
-              href="/library"
-              index={1}
-            />
-            <RandomButton songs={songs} />
-          </div>
-        </div>
-      </Header>
+    <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-12 md:px-8">
+      <ListenTogether songs={songs} />
+
       {recentlyPlayed.length > 0 && (
-        <section className=" mt-2 mb-7 px-4 md:px-6">
-          <h2 className="text-white text-2xl font-semibold">Recently played</h2>
-          <PageContent songs={recentlyPlayed} />
-        </section>
+        <Section title="Recently played">
+          <SongGrid songs={recentlyPlayed} limit={6} />
+        </Section>
       )}
-      <section className=" mt-2 mb-7 px-4 md:px-6">
-        <h2 className="text-white text-2xl font-semibold">Newest songs</h2>
-        <PageContent songs={songs} />
-      </section>
+      {playlists.length > 0 && (
+        <Section title="Your playlists">
+          <CardGrid>
+            {playlists.slice(0, 6).map((playlist) => (
+              <PlaylistCard key={playlist.id} data={playlist} />
+            ))}
+          </CardGrid>
+        </Section>
+      )}
       {followedArtists.length > 0 && (
-        <section className=" mt-2 mb-7 px-4 md:px-6">
-          <h2 className="text-white text-2xl font-semibold">Artists you follow</h2>
-          <ArtistRow artists={followedArtists} />
-        </section>
+        <Section title="Artists you follow">
+          <ArtistGrid artists={followedArtists} />
+        </Section>
       )}
-      <section className=" mt-2 mb-7 px-4 md:px-6">
-        <h2 className="text-white text-2xl font-semibold">Your Playlists</h2>
-        <PlaylistContent playlists={playlists} />
-      </section>
+      <Section
+        title="New in the library"
+        href={
+          <Link
+            href="/all"
+            className="inline-flex min-h-11 items-center font-medium text-active underline"
+          >
+            Explore all
+          </Link>
+        }
+      >
+        {songs.length > 0 ? (
+          <SongGrid songs={oneEach} limit={12} />
+        ) : (
+          <p className="text-muted">The library could not be loaded. Try again soon.</p>
+        )}
+      </Section>
     </div>
   );
 }

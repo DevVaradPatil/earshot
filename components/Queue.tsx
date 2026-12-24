@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { IoMdClose } from "react-icons/io";
-import { MdDragIndicator, MdArrowUpward, MdArrowDownward } from "react-icons/md";
+import { LuArrowDown, LuArrowUp, LuGripVertical, LuX } from "react-icons/lu";
+
+import IconButton from "./IconButton";
 
 import { useSupabaseClient } from "@/hooks/useSupabase";
 import usePlayer from "@/hooks/usePlayer";
@@ -95,27 +96,21 @@ const Queue: React.FC<QueueProps> = ({ isOpen, onClose }) => {
   return (
     <aside
       aria-label="Play queue"
-      className="absolute bottom-full right-0 z-40 w-full max-w-sm h-[60dvh] flex flex-col rounded-t-lg border border-surface-hover bg-surface shadow-2xl"
+      className="absolute bottom-full right-0 z-40 w-full max-w-sm h-[60dvh] flex flex-col rounded-t-xl border border-line bg-surface shadow-xl"
     >
-      <header className="flex items-center justify-between border-b border-surface-hover px-4 py-3">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
         <div>
           <h2 className="font-semibold text-content">Queue</h2>
-          <p className="text-xs text-content-muted">
+          <p className="text-xs text-muted">
             {remaining} {remaining === 1 ? "track" : "tracks"} up next
           </p>
         </div>
-        <button
-          onClick={onClose}
-          aria-label="Close queue"
-          className="rounded-full p-1 text-content-muted hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <IoMdClose size={20} aria-hidden="true" />
-        </button>
+        <IconButton icon={LuX} label="Close queue" onClick={onClose} />
       </header>
 
       <ol className="flex-1 overflow-y-auto p-2">
         {songs.length === 0 && (
-          <li className="p-4 text-sm text-content-muted">The queue is empty.</li>
+          <li className="p-4 text-sm text-muted">The queue is empty.</li>
         )}
         {songs.map((song, index) => (
           <li
@@ -130,45 +125,45 @@ const Queue: React.FC<QueueProps> = ({ isOpen, onClose }) => {
               setDropIndex(null);
             }}
             className={`group flex items-center gap-x-1 rounded-md ${
-              song.id === activeId ? "bg-surface-raised" : ""
+              song.id === activeId ? "bg-raised" : ""
             } ${dragIndex === index ? "opacity-40" : ""} ${
               dropIndex === index && dragIndex !== index
-                ? "border-t-2 border-accent"
+                ? "border-t-2 border-active"
                 : "border-t-2 border-transparent"
             }`}
           >
-            <MdDragIndicator
+            <LuGripVertical
               size={18}
               aria-hidden="true"
-              className="shrink-0 cursor-grab hidden text-content-subtle opacity-0 group-hover:opacity-100 md:block"
+              className="shrink-0 cursor-grab hidden text-subtle opacity-0 group-hover:opacity-100 md:block"
             />
             <div className="min-w-0 flex-1">
-              <MediaItem data={song} onClick={setId} index={index} inPlayer />
+              <MediaItem data={song} onClick={setId} />
             </div>
             <div className="flex shrink-0 items-center transition focus-within:opacity-100 group-hover:opacity-100 md:opacity-0">
-              <button
+              <IconButton
+                icon={LuArrowUp}
+                label={`Move ${song.title} up in the queue`}
+                size={16}
                 onClick={() => move(index, -1)}
                 disabled={index === 0}
-                aria-label={`Move ${song.title} up in the queue`}
-                className="rounded-full p-1 text-content-subtle hover:text-white disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <MdArrowUpward size={16} aria-hidden="true" />
-              </button>
-              <button
+                className="w-8"
+              />
+              <IconButton
+                icon={LuArrowDown}
+                label={`Move ${song.title} down in the queue`}
+                size={16}
                 onClick={() => move(index, 1)}
                 disabled={index === songs.length - 1}
-                aria-label={`Move ${song.title} down in the queue`}
-                className="rounded-full p-1 text-content-subtle hover:text-white disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <MdArrowDownward size={16} aria-hidden="true" />
-              </button>
-              <button
+                className="w-8"
+              />
+              <IconButton
+                icon={LuX}
+                label={`Remove ${song.title} from the queue`}
+                size={16}
                 onClick={() => removeFromQueue(song.id)}
-                aria-label={`Remove ${song.title} from the queue`}
-                className="rounded-full p-2 text-content-subtle hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <IoMdClose size={16} aria-hidden="true" />
-              </button>
+                className="w-8"
+              />
             </div>
           </li>
         ))}

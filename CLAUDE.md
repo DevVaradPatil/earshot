@@ -47,9 +47,9 @@ Next.js 16 App Router, TypeScript, `@/*` aliased to the repo root.
 
 ### Composition root
 
-`app/layout.tsx` is an async server component with `export const revalidate = 0` (nothing is cached anywhere). It fetches the sidebar's song list and the Stripe product list on every request and wires the provider stack:
+`app/layout.tsx` is an async server component with `export const revalidate = 0` (nothing is cached anywhere). It fetches the sidebar's playlists and the Stripe product list on every request and wires the provider stack:
 
-`ToasterProvider` → `SupabaseProvider` (`SessionContextProvider` with a browser client) → `UserProvider` (`MyUserContextProvider` from `hooks/useUser.tsx`) → `ModalProvider` + `Sidebar` (wraps all page content) + `Player`.
+`ToasterProvider` → `SupabaseProvider` (`SessionContextProvider` with a browser client) → `UserProvider` (`MyUserContextProvider` from `hooks/useUser.tsx`) → `ModalProvider` + `Sidebar` + `TopBar` + the page + `Player` + `MobileNav`.
 
 `ModalProvider` mounts every modal globally behind a hydration guard; modals are opened from anywhere through Zustand toggle hooks (`useAuthModel`, `useUploadModal`, `useSubscribeModal`, `usePlaylistModal`). `useUser` layers Supabase `users` + active `subscriptions` rows on top of the Supabase session and throws if used outside its provider. `proxy.ts` (Next 16's name for middleware) exists solely to refresh the auth session cookie.
 
@@ -130,12 +130,24 @@ stops arriving. Retention is a `pg_cron` job, not application code.
 `app/room/[id]/page.tsx` owns the channel and passes messages down to
 `Chat.tsx`, which is presentational.
 
+## Design
+
+The app is called Earshot. Its look is deliberately standard; the one signature is
+`components/Rings.tsx`, used on the home page and in rooms only.
+
+Colours are CSS variables in `app/globals.css` with a light and a dark set, and dark
+follows the device. Use the token classes (`bg-surface`, `text-muted`, `bg-sun`),
+never a raw colour, or one of the two themes breaks. `font-wide` is for the logo and
+headings. Icons come from `react-icons/lu`.
+
+Build pages from `Page`, `Section`, `CardGrid`, `TrackList` and `Cover` before adding
+anything new.
+
 ## Conventions
 
-- Every route directory carries its own `loading.tsx` and `error.tsx`; add both when creating a route. `error.tsx` takes `{ error, reset }` and renders a retry button.
+- Every route directory carries its own `loading.tsx` and `error.tsx`; add both when creating a route. `error.tsx` re-exports `components/RouteError.tsx`.
 - Prettier is enforced in CI. Run `npm run format` before committing.
-- `jsx-a11y/recommended` is on and its violations are errors: interactive things are `<button>`, icon-only controls carry `aria-label`, and `focus:outline-none` always pairs with a `focus-visible:ring`.
+- `jsx-a11y/recommended` is on and its violations are errors: interactive things are `<button>`, icon-only controls carry `aria-label`, and the focus outline is global, so do not remove it.
 - Page components are server components that call `actions/*` and delegate to a `components/` child marked `"use client"` for interactivity.
 - User feedback is `react-hot-toast` throughout; Supabase errors are surfaced with `toast.error(error.message)` rather than thrown.
-- Shared framer-motion variants live in `variants.js` at the repo root.
 - `src/components/` is empty and unused — components belong in the root-level `components/` directory.

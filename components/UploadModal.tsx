@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import Modal from "./Modal";
 import useUploadModal from "@/hooks/useUploadModal";
 import { useForm, FieldValues, SubmitHandler } from "react-hook-form";
-import Input from "./Input";
+import { Field } from "./Input";
 import Button from "./Button";
 import toast from "react-hot-toast";
 import { useUser } from "@/hooks/useUser";
@@ -108,7 +108,7 @@ const UploadModal = () => {
 
       router.refresh();
       setIsLoading(false);
-      toast.success("Song created!");
+      toast.success("Song uploaded");
       reset();
       uploadModal.onClose();
     } catch (error) {
@@ -119,46 +119,42 @@ const UploadModal = () => {
   };
   return (
     <Modal
-      title="Add a song"
-      description="Upload an mp3 file"
+      title="Upload a song"
+      description="Only upload music you have the right to share. Everyone can hear it."
       isOpen={uploadModal.isOpen}
       onChange={onChange}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-y-4">
-        <Input
+        <Field
           id="title"
+          label="Title"
           disabled={isLoading}
           {...register("title", { required: true })}
-          placeholder="Song title"
         />
-        <Input
+        <Field
           id="author"
+          label="Artist"
           disabled={isLoading}
           {...register("author", { required: true })}
-          placeholder="Song author"
         />
-        <div>
-          <div className="pb-1">Select a song file</div>
-          <Input
-            id="song"
-            type="file"
-            disabled={isLoading}
-            accept="audio/mpeg,.mp3"
-            {...register("song", { required: true })}
-          />
-        </div>
-        <div>
-          <div className="pb-1">Select an image</div>
-          <Input
-            id="image"
-            type="file"
-            disabled={isLoading}
-            accept="image/*"
-            {...register("image", { required: true })}
-          />
-        </div>
+        <Field
+          id="song"
+          label="MP3 file"
+          type="file"
+          disabled={isLoading}
+          accept="audio/mpeg,.mp3"
+          {...register("song", { required: true })}
+        />
+        <Field
+          id="image"
+          label="Cover image"
+          type="file"
+          disabled={isLoading}
+          accept="image/*"
+          {...register("image", { required: true })}
+        />
         <Button disabled={isLoading} type="submit">
-          {isLoading ? "Uploading..." : "Upload Song"}
+          {isLoading ? "Uploading…" : "Upload song"}
         </Button>
       </form>
     </Modal>
