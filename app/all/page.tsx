@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import getSongPage, { songPageSchema } from "@/actions/getSongPage";
-import Header from "@/components/Header";
+import Page from "@/components/Page";
+import { PlayAll } from "@/components/TrackList";
 import ExploreContent from "./components/ExploreContent";
+
+export const metadata: Metadata = { title: "Explore" };
 
 interface ExploreProps {
   searchParams: Promise<{ sort?: string; genre?: string }>;
@@ -13,28 +17,26 @@ const ExploreAll = async ({ searchParams }: ExploreProps) => {
   const firstPage = await getSongPage({ sort, genre, page: 0 });
 
   return (
-    <div className="bg-surface rounded-lg h-full w-full overflow-hidden overflow-y-auto">
-      <Header className="from-bg-surface">
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <h1 className="text-white text-3xl font-semibold">Explore All Songs</h1>
-          <Link
-            href="/credits"
-            className="rounded text-sm text-content-muted underline hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
+    <Page
+      title={genre ?? "Explore"}
+      description={
+        <>
+          Free music from independent artists.{" "}
+          <Link href="/credits" className="text-active underline">
             Music credits
           </Link>
-        </div>
-      </Header>
-      <div className="px-3 md:px-6 pb-6">
-        {/* Keyed so a new filter starts from its own first page. */}
-        <ExploreContent
-          key={`${sort}:${genre}`}
-          firstPage={firstPage}
-          sort={sort}
-          genre={genre}
-        />
-      </div>
-    </div>
+        </>
+      }
+      actions={<PlayAll songs={firstPage.songs} />}
+    >
+      {/* Keyed so a new filter starts from its own first page. */}
+      <ExploreContent
+        key={`${sort}:${genre}`}
+        firstPage={firstPage}
+        sort={sort}
+        genre={genre}
+      />
+    </Page>
   );
 };
 

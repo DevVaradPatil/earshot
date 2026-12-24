@@ -220,7 +220,7 @@ const usePlayer = create<PlayerStore>()(
         }),
     }),
     {
-      name: "spotify2o-player",
+      name: "earshot-player",
       storage: createJSONStorage(() => localStorage),
       // FEAT-12 — the queue and preferences survive a reload. isPlaying is
       // excluded on purpose: browsers block autoplay on a fresh load, so

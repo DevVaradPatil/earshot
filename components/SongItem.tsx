@@ -1,92 +1,49 @@
 "use client";
 
-import useLoadImage from "@/hooks/useLoadImage";
-import { Song } from "@/types";
-import Image from "next/image";
-import PlayButton from "./PlayButton";
+import { LuPlay } from "react-icons/lu";
+
+import Cover from "./Cover";
 import usePlayer from "@/hooks/usePlayer";
-import { motion } from "framer-motion";
-import { zoomIn } from "@/variants";
+import { Song } from "@/types";
+
+export const CARD_SIZES = "(max-width: 640px) 50vw, (max-width: 1280px) 30vw, 12rem";
 
 interface SongItemProps {
   data: Song;
   onClick: (id: number) => void;
-  index: number;
+  eager?: boolean;
 }
 
-const SongItem: React.FC<SongItemProps> = ({ data, onClick, index }) => {
-  const activeId = usePlayer((state) => state.activeId);
-  const imagePath = useLoadImage(data);
+/** A song as a cover in a grid. */
+const SongItem: React.FC<SongItemProps> = ({ data, onClick, eager }) => {
+  const isActive = usePlayer((state) => state.activeId === data.id);
+
   return (
-    <motion.button
-      type="button"
-      aria-label={`Play ${data.title} by ${data.author}`}
-      initial="hidden"
-      animate="show"
-      variants={zoomIn(Math.min(index, 8) * 0.05, 0.25)}
-      onClick={() => onClick(data.id)}
-      className={`
-      relative 
-      group 
-      flex 
-      flex-col 
-      items-center 
-      justify-center 
-      rounded-md 
-      overflow-hidden 
-      gap-x-4 
-      bg-neutral-400/5 
-      cursor-pointer 
-      hover:bg-neutral-400/10 
-      transition 
-      p-3
-      text-left
-      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface
-      ${activeId === data.id && "bg-neutral-500/40"}
-    `}
-    >
-      <div
-        className="
-        relative 
-        aspect-square 
-        w-full
-        h-full 
-        rounded-md 
-        overflow-hidden
-      "
+    <li>
+      <button
+        type="button"
+        aria-label={`Play ${data.title} by ${data.author}`}
+        aria-current={isActive ? "true" : undefined}
+        onClick={() => onClick(data.id)}
+        className="group block w-full rounded-md text-left"
       >
-        <Image
-          className="object-cover"
-          src={imagePath || "/images/music.png"}
-          fill
-          sizes={
-            "(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 16vw"
-          }
-          alt=""
-        />
-      </div>
-      <div className="flex flex-col items-start w-full pt-4 gap-y-1">
-        <p
-          className={`font-semibold truncate w-full ${activeId === data.id && "text-accent"}`}
+        <span className="relative block">
+          <Cover item={data} sizes={CARD_SIZES} eager={eager} />
+          <span
+            aria-hidden="true"
+            className="absolute right-3 bottom-3 flex h-11 w-11 items-center justify-center rounded-full bg-sun text-on-sun opacity-0 shadow-md transition group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            <LuPlay size={20} fill="currentColor" />
+          </span>
+        </span>
+        <span
+          className={`mt-3 block truncate font-semibold ${isActive ? "text-active" : ""}`}
         >
           {data.title}
-        </p>
-        <p
-          className="
-          text-content-muted 
-          text-sm 
-          pb-4 
-          w-full 
-          truncate
-        "
-        >
-          By {data.author}
-        </p>
-      </div>
-      <div className="absolute bottom-24 right-5">
-        <PlayButton />
-      </div>
-    </motion.button>
+        </span>
+        <span className="block truncate text-sm text-muted">{data.author}</span>
+      </button>
+    </li>
   );
 };
 

@@ -1,76 +1,40 @@
 "use client";
 
-import useLoadImage from "@/hooks/useLoadImage";
+import Cover from "./Cover";
 import usePlayer from "@/hooks/usePlayer";
 import { formatTime } from "@/libs/helpers";
 import { Song } from "@/types";
-import Image from "next/image";
-import { motion } from "framer-motion";
-import { slideIn } from "@/variants";
 
 interface MediaItemProps {
   data: Song;
-  onClick?: (id: number) => void;
-  inPlayer?: boolean;
-  index: number;
-  isLeft?: boolean;
+  onClick: (id: number) => void;
 }
 
-const MediaItem: React.FC<MediaItemProps> = ({
-  data,
-  onClick,
-  inPlayer,
-  index,
-  isLeft,
-}) => {
-  const activeId = usePlayer((state) => state.activeId);
-  const setId = usePlayer((state) => state.setId);
-  const imageUrl = useLoadImage(data);
+/** A song as one row in a list. */
+const MediaItem: React.FC<MediaItemProps> = ({ data, onClick }) => {
+  const isActive = usePlayer((state) => state.activeId === data.id);
 
-  const handleClick = () => {
-    if (onClick) {
-      return onClick(data.id);
-    }
-    return setId(data.id);
-  };
   return (
-    <motion.button
+    <button
       type="button"
       aria-label={`Play ${data.title} by ${data.author}`}
-      initial="hidden"
-      animate="show"
-      variants={slideIn(
-        `${isLeft ? "left" : "up"}`,
-        " ",
-        Math.min(index, 8) * 0.05,
-        0.25
-      )}
-      onClick={handleClick}
-      className={`flex items-center gap-x-3 cursor-pointer hover:bg-surface-raised/50 w-full p-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${activeId === data.id && !inPlayer && "bg-surface-raised"}`}
+      aria-current={isActive ? "true" : undefined}
+      onClick={() => onClick(data.id)}
+      className="flex w-full min-w-0 items-center gap-x-3 rounded-md p-2 text-left transition hover:bg-raised"
     >
-      <div className="relative rounded-md min-h-[48px] min-w-[48px] overflow-hidden">
-        <Image
-          fill
-          sizes="48px"
-          src={imageUrl || "/images/liked.png"}
-          alt=""
-          className="object-cover"
-        />
-      </div>
-      <div className="flex flex-col gap-y-1 overflow-hidden">
-        <p
-          className={`truncate ${activeId === data.id && !inPlayer ? "text-accent font-semibold" : "text-white"}`}
-        >
+      <Cover item={data} sizes="48px" className="w-12" />
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate font-medium ${isActive ? "text-active" : ""}`}>
           {data.title}
-        </p>
-        <p className="text-content-muted text-sm truncate">{data.author}</p>
-      </div>
+        </span>
+        <span className="block truncate text-sm text-muted">{data.author}</span>
+      </span>
       {data.duration_seconds && (
-        <span className="ml-auto shrink-0 pl-2 text-sm tabular-nums text-content-muted">
+        <span className="shrink-0 text-sm text-muted tabular-nums">
           {formatTime(data.duration_seconds)}
         </span>
       )}
-    </motion.button>
+    </button>
   );
 };
 

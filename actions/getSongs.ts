@@ -24,6 +24,7 @@ const getSongs = unstable_cache(
       .from("songs")
       .select("*")
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(limit);
 
     if (error) {

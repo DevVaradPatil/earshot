@@ -106,7 +106,7 @@ describe("usePlayer", () => {
     setId(1);
     setIsPlaying(true);
 
-    const stored = JSON.parse(localStorage.getItem("spotify2o-player") ?? "{}");
+    const stored = JSON.parse(localStorage.getItem("earshot-player") ?? "{}");
     expect(stored.state.activeId).toBe(1);
     // Browsers block autoplay on load, so a restored `true` would be a lie.
     expect(stored.state.isPlaying).toBeUndefined();
@@ -169,7 +169,7 @@ describe("usePlayer seek requests", () => {
 
   it("does not persist a seek intent across reloads", () => {
     usePlayer.getState().requestSeek(15);
-    const stored = JSON.parse(localStorage.getItem("spotify2o-player") ?? "{}");
+    const stored = JSON.parse(localStorage.getItem("earshot-player") ?? "{}");
     expect(stored.state.pendingSeek).toBeUndefined();
   });
 });

@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { IoMdClose } from "react-icons/io";
+import { LuX } from "react-icons/lu";
 
 import useDebounce from "@/hooks/useDebounce";
 import useRecentSearches from "@/hooks/useRecentSearches";
+import IconButton from "./IconButton";
 import Input from "./Input";
 
 interface SearchInputProps {
@@ -43,32 +44,31 @@ const SearchInput: React.FC<SearchInputProps> = ({ initialValue = "" }) => {
       <Input
         id="catalog-search"
         type="search"
-        placeholder="Songs or artists"
+        placeholder="Songs, artists, albums or genres"
+        className="max-w-xl"
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
 
       {searches.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs uppercase tracking-wide text-content-muted">
-            Recent
-          </span>
+          <span className="text-sm text-muted">Recent</span>
           {searches.map((term) => (
             <button
               key={term}
+              type="button"
               onClick={() => runSearch(term)}
-              className="rounded-full bg-surface-hover px-3 py-1 text-sm text-content hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="min-h-9 rounded-full bg-raised px-4 text-sm transition hover:bg-hover"
             >
               {term}
             </button>
           ))}
-          <button
+          <IconButton
+            icon={LuX}
+            label="Clear recent searches"
+            size={16}
             onClick={clear}
-            aria-label="Clear recent searches"
-            className="rounded-full p-1 text-content-muted hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <IoMdClose size={16} aria-hidden="true" />
-          </button>
+          />
         </div>
       )}
     </div>

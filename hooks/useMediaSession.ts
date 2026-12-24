@@ -36,7 +36,7 @@ const useMediaSession = (song: Song | null) => {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: song.title,
       artist: song.author,
-      album: "Spotify 2.O",
+      album: song.album ?? "Earshot",
       artwork: imageUrl
         ? [{ src: imageUrl, sizes: "512x512", type: "image/jpeg" }]
         : [],

@@ -1,26 +1,31 @@
-import React, { forwardRef } from "react";
 import { twMerge } from "tailwind-merge";
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
 
-const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, children, disabled, type = "button", ...props }, ref) => {
-    return (
-      <button
-        type={type}
-        className={twMerge(
-          `w-full rounded-full bg-accent border border-transparent px-3 py-3 disabled:cursor-not-allowed disabled:opacity-50 text-black font-bold hover:opacity-75 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas`,
-          className
-        )}
-        disabled={disabled}
-        ref={ref}
-        {...props}
-      >
-        {children}
-      </button>
-    );
-  }
-);
+const VARIANTS = {
+  primary: "bg-primary text-on-primary hover:opacity-85",
+  secondary: "bg-raised text-content hover:bg-hover",
+  ghost: "text-muted hover:bg-raised hover:text-content",
+};
 
-Button.displayName = "Button";
+/** Shared with links that should look like buttons. */
+export const buttonClass = (
+  variant: keyof typeof VARIANTS = "primary",
+  className?: string
+) =>
+  twMerge(
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+    VARIANTS[variant],
+    className
+  );
+
+interface ButtonProps extends React.ComponentProps<"button"> {
+  variant?: keyof typeof VARIANTS;
+}
+
+const Button: React.FC<ButtonProps> = ({
+  variant,
+  className,
+  type = "button",
+  ...props
+}) => <button type={type} className={buttonClass(variant, className)} {...props} />;
 
 export default Button;

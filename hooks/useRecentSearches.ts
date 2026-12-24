@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-const STORAGE_KEY = "spotify2o-recent-searches";
+const STORAGE_KEY = "earshot-recent-searches";
 const MAX_ENTRIES = 6;
 
 /**

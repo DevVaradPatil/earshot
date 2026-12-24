@@ -1,26 +1,28 @@
-import { forwardRef } from "react";
 import { twMerge } from "tailwind-merge";
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
-const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, disabled, ...props }, ref) => {
-    return (
-      <input
-        type={type}
-        className={twMerge(
-          `
-       flex w-full rounded-md bg-surface-hover border border-transparent px-3 py-3 text-sm file:border-0 file:bg-transparent file:text-sm placeholder:text-content-subtle disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface
-      `,
-          className
-        )}
-        disabled={disabled}
-        ref={ref}
-        {...props}
-      />
-    );
-  }
+const Input: React.FC<React.ComponentProps<"input">> = ({ className, ...props }) => (
+  <input
+    className={twMerge(
+      "min-h-11 w-full rounded-lg border border-line bg-raised px-4 py-2 text-content placeholder:text-subtle file:mr-3 file:border-0 file:bg-transparent file:font-semibold file:text-content disabled:cursor-not-allowed disabled:opacity-50",
+      className
+    )}
+    {...props}
+  />
 );
 
-Input.displayName = "Input";
+interface FieldProps extends React.ComponentProps<"input"> {
+  id: string;
+  label: string;
+}
+
+/** An input with its label above it. */
+export const Field: React.FC<FieldProps> = ({ label, ...props }) => (
+  <div>
+    <label htmlFor={props.id} className="mb-1 block text-sm font-medium">
+      {label}
+    </label>
+    <Input {...props} />
+  </div>
+);
 
 export default Input;

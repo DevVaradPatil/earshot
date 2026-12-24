@@ -14,6 +14,12 @@ interface SubscribeModalProps {
   products: ProductWithPrice[];
 }
 
+const DESCRIPTION = `Listening is free for everyone. Premium lets you upload your own songs.${
+  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.startsWith("pk_test")
+    ? " Payments are in test mode, so no real card is charged."
+    : ""
+}`;
+
 const formatPrice = (price: Price) => {
   const priceString = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -40,11 +46,11 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
 
     if (!user) {
       setPriceIdLoading(undefined);
-      return toast.error("Must be logged in!");
+      return toast.error("Log in to subscribe.");
     }
     if (subscription) {
       setPriceIdLoading(undefined);
-      return toast("Already Subscribed");
+      return toast("You already have a subscription.");
     }
 
     try {
@@ -61,14 +67,14 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
     }
   };
 
-  let content = <div className="text-center">No products available</div>;
+  let content = <p>No plans are available right now.</p>;
 
   if (products.length) {
     content = (
       <div>
         {products.map((product) => {
           if (!product.prices?.length) {
-            return <div key={product.id}>No Prices Available</div>;
+            return null;
           }
 
           return product.prices.map((price) => (
@@ -76,7 +82,7 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
               key={price.id}
               onClick={() => handleCheckout(price)}
               disabled={isLoading || price.id === priceIdLoading}
-              className="mb-4"
+              className="mt-3 w-full"
             >
               {`Subscribe for ${formatPrice(price)} a ${price.interval}`}
             </Button>
@@ -87,12 +93,12 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
   }
 
   if (subscription) {
-    content = <div className="text-center">Already Subscribed</div>;
+    content = <p>You already have a subscription.</p>;
   }
   return (
     <Modal
-      title="Only for Premium users"
-      description="Listen to music with Spotify Premium"
+      title="Earshot Premium"
+      description={DESCRIPTION}
       isOpen={subscribeModal.isOpen}
       onChange={onChange}
     >

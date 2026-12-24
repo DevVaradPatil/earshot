@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import IconButton from "@/components/IconButton";
 import Input from "@/components/Input";
-import { IoSend } from "react-icons/io5";
+import { LuSend } from "react-icons/lu";
 import { useUser } from "@/hooks/useUser";
 import { MAX_CHAT_LENGTH, type ChatMessage } from "@/hooks/useRoomChannel";
 
@@ -19,10 +20,11 @@ const Chat: React.FC<ChatProps> = ({ messages, sendChat }) => {
   const { user } = useUser();
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Only the list scrolls. scrollIntoView would move the whole page.
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages]);
 
   const handleSend = async () => {
@@ -42,42 +44,34 @@ const Chat: React.FC<ChatProps> = ({ messages, sendChat }) => {
   };
 
   return (
-    <div className="h-full relative flex-col overflow-y-scroll pb-12 justify-center flex items-center w-full">
+    <>
       <ul
-        className="space-y-2 w-full overflow-y-scroll h-full flex flex-col"
+        ref={listRef}
+        className="flex min-h-0 flex-1 flex-col gap-y-2 overflow-y-auto py-2"
         aria-live="polite"
         aria-label="Room chat messages"
       >
         {messages.length === 0 && (
-          <li className="text-neutral-300 text-sm m-auto">
-            No messages yet — say something.
-          </li>
+          <li className="m-auto text-muted">No messages yet. Say something.</li>
         )}
         {messages.map((msg) => {
           const isMine = msg.user_id === user?.id;
           return (
             <li
               key={msg.id}
-              className={`p-2 rounded-md max-w-[90%] break-words ${
-                isMine
-                  ? "bg-blue-600 text-white self-end"
-                  : "bg-surface-raised text-white self-start text-left"
+              className={`max-w-[85%] rounded-2xl px-4 py-2 wrap-anywhere ${
+                isMine ? "self-end bg-primary text-on-primary" : "self-start bg-raised"
               }`}
             >
-              <span
-                className={`block text-xs text-neutral-300 ${
-                  isMine ? "text-right" : "text-left"
-                }`}
-              >
-                {isMine ? "You" : (msg.full_name?.split(" ")[0] ?? "Someone")}
+              <span className="block text-xs font-semibold">
+                {isMine ? "You" : (msg.full_name?.split(" ")[0] ?? "Listener")}
               </span>
               {msg.content}
             </li>
           );
         })}
-        <div ref={messagesEndRef} />
       </ul>
-      <div className="flex w-full absolute bottom-0 justify-center items-center p-1 px-5">
+      <div className="flex shrink-0 gap-x-2 p-1">
         <label htmlFor="room-chat-input" className="sr-only">
           Type a message
         </label>
@@ -87,21 +81,20 @@ const Chat: React.FC<ChatProps> = ({ messages, sendChat }) => {
           value={message}
           maxLength={MAX_CHAT_LENGTH}
           disabled={sending}
+          autoComplete="off"
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Type a message"
-          className="flex-grow mr-2 rounded-md p-2"
+          placeholder="Say something"
         />
-        <button
+        <IconButton
+          icon={LuSend}
+          label="Send message"
           onClick={handleSend}
-          className="bg-blue-600 text-white p-2 rounded-md disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           disabled={sending || message.trim().length === 0}
-          aria-label="Send message"
-        >
-          <IoSend fontSize={20} aria-hidden="true" />
-        </button>
+          className="bg-primary text-on-primary hover:text-on-primary"
+        />
       </div>
-    </div>
+    </>
   );
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useSupabaseClient } from "@/hooks/useSupabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useUser } from "./useUser";
@@ -16,6 +16,12 @@ export interface ChatMessage {
   full_name: string | null;
   avatar_url: string | null;
   created_at: string;
+}
+
+/** Who a listener says they are. Fine for a label, never proof of identity. */
+export interface Listener {
+  user_id: string;
+  name: string;
 }
 
 export type RoomStatus = "connecting" | "open" | "closed";
@@ -37,7 +43,7 @@ export const MAX_CHAT_LENGTH = 2000;
  *   postgres_changes subscription, so persistence and delivery are the same
  *   mechanism. RLS enforces `auth.uid() = user_id` on insert, which is what
  *   makes the impersonation the old server allowed impossible.
- * - Presence gives an accurate listener count for free.
+ * - Presence says who is listening.
  */
 const useRoomChannel = (roomCode: string) => {
   const supabase = useSupabaseClient();
@@ -45,7 +51,7 @@ const useRoomChannel = (roomCode: string) => {
 
   const [status, setStatus] = useState<RoomStatus>("closed");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [listeners, setListeners] = useState(1);
+  const [listeners, setListeners] = useState<Listener[]>([]);
   // The room this user has been admitted to. Reads, sends and the private
   // channel are all checked against that record in the database.
   const [joinedRoom, setJoinedRoom] = useState<string | null>(null);
@@ -102,6 +108,10 @@ const useRoomChannel = (roomCode: string) => {
   }, [roomCode, isMember, supabase]);
 
   // ---- channel -----------------------------------------------------------
+  const getName = useEffectEvent(
+    () => user?.user_metadata?.full_name?.split(" ")[0] ?? "Listener"
+  );
+
   useEffect(() => {
     if (!isMember || !userId) return;
 
@@ -140,14 +150,18 @@ const useRoomChannel = (roomCode: string) => {
         }
       )
       .on("presence", { event: "sync" }, () => {
-        const present = Object.values(channel.presenceState<{ user_id: string }>());
-        setListeners(new Set(present.flat().map((p) => p.user_id)).size || 1);
+        const present = Object.values(channel.presenceState<Listener>()).flat();
+        // One person can be here in several tabs.
+        const byUser = new Map(present.map((person) => [person.user_id, person]));
+        setListeners(
+          [...byUser.values()].sort((a, b) => a.user_id.localeCompare(b.user_id))
+        );
       });
 
     channel.subscribe((state) => {
       if (state === "SUBSCRIBED") {
         setStatus("open");
-        channel.track({ user_id: userId });
+        channel.track({ user_id: userId, name: getName() });
         // Also reached after a reconnect, when it asks the room to catch up.
         stopSync?.();
         stopSync = sync.start();

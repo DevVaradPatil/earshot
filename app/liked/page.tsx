@@ -1,37 +1,29 @@
-import getLikedSongs from "@/actions/getLikedSongs";
-import Header from "@/components/Header";
-import Image from "next/image";
-import LikedContent from "./components/LikedContent";
+import type { Metadata } from "next";
 
-// Per-user data — lists the signed-in user's likes, so this must not be cached across visitors.
+import getLikedSongs from "@/actions/getLikedSongs";
+import Page from "@/components/Page";
+import SignedIn from "@/components/SignedIn";
+import TrackList, { PlayAll } from "@/components/TrackList";
+
+export const metadata: Metadata = { title: "Liked songs" };
+
+// The visitor's own likes, so never shared.
 export const revalidate = 0;
+
 const Liked = async () => {
   const songs = await getLikedSongs();
   return (
-    <div className=" bg-surface rounded-lg h-full w-full overflow-hidden overflow-y-auto">
-      <Header>
-        <div className="mt-20">
-          <div className="flex flex-col md:flex-row items-center gap-x-5">
-            <div className="relative h-32 w-32 lg:h-44 lg:w-44 rounded-md overflow-hidden">
-              <Image
-                fill
-                sizes="(max-width: 1024px) 8rem, 11rem"
-                src="/images/liked.png"
-                alt="Playlist"
-                className="object-cover"
-              />
-            </div>
-            <div className="flex flex-col gap-y-2 mt-4 md:mt-0">
-              <p className="hidden md:block font-semibold text-md">Playlist</p>
-              <h1 className="text-white text-4xl sm:text-5xl lg:text-7xl font-bold">
-                Liked Songs
-              </h1>
-            </div>
-          </div>
-        </div>
-      </Header>
-      <LikedContent songs={songs} />
-    </div>
+    <Page title="Liked songs" actions={songs.length > 0 && <PlayAll songs={songs} />}>
+      <SignedIn>
+        {songs.length > 0 ? (
+          <TrackList songs={songs} />
+        ) : (
+          <p className="text-muted">
+            Nothing here yet. Press the heart next to a song to save it.
+          </p>
+        )}
+      </SignedIn>
+    </Page>
   );
 };
 

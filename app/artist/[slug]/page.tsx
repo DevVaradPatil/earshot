@@ -1,60 +1,61 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
-import Header from "@/components/Header";
-import FollowButton from "@/components/FollowButton";
 import getArtist from "@/actions/getArtist";
-import ArtistContent from "./components/ArtistContent";
+import { ArtistInitial } from "@/components/ArtistCard";
+import FollowButton from "@/components/FollowButton";
+import Page from "@/components/Page";
+import TrackList, { PlayAll } from "@/components/TrackList";
 
-// Per-user data — the follow state is the viewer's, so this must not be
-// cached across visitors.
+// Whether the visitor follows the artist is personal, so never shared.
 export const revalidate = 0;
 
 interface ArtistPageProps {
   params: Promise<{ slug: string }>;
 }
 
-const ArtistPage = async ({ params }: ArtistPageProps) => {
-  const { slug } = await params;
-  const result = await getArtist(slug);
+// Once per request: the title and the page need the same data.
+const loadArtist = cache(getArtist);
 
-  if (!result) {
-    notFound();
-  }
+export const generateMetadata = async ({
+  params,
+}: ArtistPageProps): Promise<Metadata> => {
+  const result = await loadArtist((await params).slug);
+  return { title: result?.artist.name ?? "Artist not found" };
+};
+
+const ArtistPage = async ({ params }: ArtistPageProps) => {
+  const result = await loadArtist((await params).slug);
+  if (!result) notFound();
 
   const { artist, songs, followerCount, isFollowing } = result;
 
   return (
-    <div className="bg-surface rounded-lg h-full w-full overflow-hidden overflow-y-auto">
-      <Header>
-        <div className="mt-20">
-          <div className="flex flex-col md:flex-row items-center gap-x-5">
-            <div
-              className="relative flex h-32 w-32 lg:h-44 lg:w-44 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-blue-500 text-5xl font-bold text-black"
-              aria-hidden="true"
-            >
-              {artist.name.charAt(0).toUpperCase()}
-            </div>
-            <div className="flex flex-col gap-y-3 mt-4 md:mt-0">
-              <p className="hidden md:block font-semibold text-md">Artist</p>
-              <h1 className="text-white text-center md:text-left text-4xl sm:text-5xl lg:text-7xl font-bold">
-                {artist.name}
-              </h1>
-              <p className="text-content-muted text-center md:text-left">
-                {songs.length} {songs.length === 1 ? "song" : "songs"}
-              </p>
-              <FollowButton
-                artistId={artist.id}
-                artistName={artist.name}
-                initialIsFollowing={isFollowing}
-                initialFollowerCount={followerCount}
-              />
-            </div>
-          </div>
-        </div>
-      </Header>
-
-      <ArtistContent songs={songs} />
-    </div>
+    <Page
+      kind="Artist"
+      title={artist.name}
+      cover={
+        <ArtistInitial
+          name={artist.name}
+          className="h-28 w-28 text-5xl md:h-40 md:w-40"
+        />
+      }
+      description={`${songs.length} ${songs.length === 1 ? "song" : "songs"}`}
+      actions={
+        <>
+          <PlayAll songs={songs} />
+          <FollowButton
+            artistId={artist.id}
+            artistName={artist.name}
+            initialIsFollowing={isFollowing}
+            initialFollowerCount={followerCount}
+          />
+        </>
+      }
+    >
+      <TrackList songs={songs} />
+    </Page>
   );
 };
 

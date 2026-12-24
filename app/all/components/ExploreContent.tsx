@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
 
 import type { SongPage, SongSort } from "@/actions/getSongPage";
+import Button from "@/components/Button";
+import { CardGrid } from "@/components/Page";
 import SongItem from "@/components/SongItem";
 import useOnPlay from "@/hooks/useOnPlay";
 import { GENRES, type Genre } from "@/libs/genres";
@@ -35,10 +38,8 @@ const FilterLink: React.FC<{ href: string; active: boolean; children: string }> 
     replace
     scroll={false}
     aria-current={active ? "true" : undefined}
-    className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-      active
-        ? "bg-accent text-black"
-        : "bg-surface-hover text-content hover:bg-surface-raised"
+    className={`flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium transition ${
+      active ? "bg-primary text-on-primary" : "bg-raised hover:bg-hover"
     }`}
   >
     {children}
@@ -46,6 +47,7 @@ const FilterLink: React.FC<{ href: string; active: boolean; children: string }> 
 );
 
 const ExploreContent: React.FC<ExploreContentProps> = ({ firstPage, sort, genre }) => {
+  const router = useRouter();
   const [songs, setSongs] = useState(firstPage.songs);
   const [hasMore, setHasMore] = useState(firstPage.hasMore);
   const [nextPage, setNextPage] = useState(1);
@@ -73,10 +75,11 @@ const ExploreContent: React.FC<ExploreContentProps> = ({ firstPage, sort, genre 
   };
 
   return (
-    <div className="mt-0 md:mt-4">
+    <>
+      {/* Pulled out to the screen edge, so it is clear the row scrolls. */}
       <nav
         aria-label="Genre"
-        className="flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
       >
         <FilterLink href={`/all?${toQuery(sort)}`} active={!genre}>
           All
@@ -91,43 +94,49 @@ const ExploreContent: React.FC<ExploreContentProps> = ({ firstPage, sort, genre 
           </FilterLink>
         ))}
       </nav>
-      <nav
-        aria-label="Sort"
-        className="mt-2 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]"
-      >
-        {(Object.keys(SORT_LABELS) as SongSort[]).map((key) => (
-          <FilterLink
-            key={key}
-            href={`/all?${toQuery(key, genre)}`}
-            active={key === sort}
-          >
-            {SORT_LABELS[key]}
-          </FilterLink>
-        ))}
-      </nav>
+
+      <div className="my-5 flex items-center gap-2 text-sm">
+        <label htmlFor="sort" className="text-muted">
+          Sort by
+        </label>
+        <select
+          id="sort"
+          value={sort}
+          onChange={(event) =>
+            router.replace(`/all?${toQuery(event.target.value as SongSort, genre)}`, {
+              scroll: false,
+            })
+          }
+          className="min-h-11 rounded-lg border border-line bg-raised px-3 font-medium"
+        >
+          {Object.entries(SORT_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {songs.length === 0 ? (
-        <p className="mt-6 text-content-muted">
+        <p className="text-muted">
           {genre ? `No ${genre} songs yet.` : "No songs available."}
         </p>
       ) : (
-        <div className="grid mt-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
-          {songs.map((item, index) => (
-            <SongItem key={item.id} onClick={onPlay} data={item} index={index} />
+        <CardGrid>
+          {songs.map((song, index) => (
+            <SongItem key={song.id} data={song} onClick={onPlay} eager={index < 2} />
           ))}
-        </div>
+        </CardGrid>
       )}
 
       {hasMore && (
-        <button
-          onClick={loadMore}
-          disabled={isLoading}
-          className="mx-auto mt-6 block rounded-full bg-white px-6 py-3 font-semibold text-black transition hover:opacity-80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
-        >
-          {isLoading ? "Loading…" : "Load more"}
-        </button>
+        <div className="mt-8 text-center">
+          <Button variant="secondary" onClick={loadMore} disabled={isLoading}>
+            {isLoading ? "Loading…" : "Load more"}
+          </Button>
+        </div>
       )}
-    </div>
+    </>
   );
 };
 

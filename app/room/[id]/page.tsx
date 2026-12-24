@@ -4,11 +4,19 @@ import useAuthModal from "@/hooks/useAuthModel";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Song } from "@/types";
-import SearchContent from "@/app/search/components/SearchContent";
 import debounce from "lodash.debounce";
+import toast from "react-hot-toast";
+import { LuLink } from "react-icons/lu";
+
 import Button from "@/components/Button";
+import Cover from "@/components/Cover";
 import Input from "@/components/Input";
+import Page from "@/components/Page";
+import Rings from "@/components/Rings";
+import SignedIn from "@/components/SignedIn";
+import TrackList from "@/components/TrackList";
 import Chat from "./components/Chat";
+import useActiveSong from "@/hooks/useActiveSong";
 import usePlayer from "@/hooks/usePlayer";
 import useRoomChannel from "@/hooks/useRoomChannel";
 
@@ -20,7 +28,9 @@ const Room = () => {
   const [activeTab, setActiveTab] = useState<"songs" | "chat">("songs");
   const [songs, setSongs] = useState<Song[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchedFor, setSearchedFor] = useState("");
 
+  const { song } = useActiveSong();
   const isBlocked = usePlayer((state) => state.isBlocked);
   const setIsPlaying = usePlayer((state) => state.setIsPlaying);
   const { status, messages, listeners, sendChat } = useRoomChannel(roomCode);
@@ -38,7 +48,9 @@ const Room = () => {
             `/api/songs?title=${encodeURIComponent(query)}`,
             { signal }
           );
-          if (response.ok) setSongs((await response.json()).songs);
+          if (!response.ok) return;
+          setSongs((await response.json()).songs);
+          setSearchedFor(query);
         } catch {
           // aborted or offline
         }
@@ -55,102 +67,136 @@ const Room = () => {
     };
   }, [searchQuery, debouncedSearch]);
 
+  const invite = async () => {
+    const url = `${window.location.origin}/room/${roomCode}`;
+    // The phone's own share sheet where there is one, else the clipboard.
+    if (navigator.share) {
+      return navigator.share({ title: "Listen with me on Earshot", url }).catch(() => {
+        // closed without sharing
+      });
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied");
+    } catch {
+      toast.error(`Could not copy. Share the code ${roomCode} instead.`);
+    }
+  };
+
   if (!user) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-y-4 rounded-lg bg-surface p-6 text-center">
-        {!isLoading && (
-          <>
-            <p className="text-content-muted">Log in to join room {roomCode}.</p>
-            <Button onClick={openAuth} className="w-fit px-8">
-              Log in
-            </Button>
-          </>
-        )}
-      </div>
+      <Page title={`Room ${roomCode}`}>
+        <SignedIn prompt="Log in to join this room and listen along.">{null}</SignedIn>
+      </Page>
     );
   }
 
-  const statusLabel =
-    status === "open"
-      ? `Connected · ${listeners} listening`
-      : status === "connecting"
-        ? "Connecting…"
-        : "Disconnected";
-
   return (
-    <div className="flex h-full w-full flex-col gap-y-4 overflow-hidden rounded-lg bg-surface p-4 md:p-6">
-      <header className="flex items-center justify-between gap-x-4">
-        <h1 className="text-xl font-bold">
-          Room <span className="font-mono tracking-widest">{roomCode}</span>
-        </h1>
-        <p
-          role="status"
-          className="flex items-center gap-x-2 text-sm text-content-muted"
-        >
-          <span
-            className={`h-2 w-2 rounded-full ${
-              status === "open"
-                ? "bg-accent"
-                : status === "connecting"
-                  ? "bg-yellow-500"
-                  : "bg-red-500"
-            }`}
-            aria-hidden="true"
-          />
-          {statusLabel}
-        </p>
-      </header>
-
-      {isBlocked && (
-        <Button onClick={() => setIsPlaying(true)}>Tap to listen along</Button>
-      )}
-
-      <div
-        className="flex shrink-0 overflow-hidden rounded-full bg-black"
-        role="tablist"
-        aria-label="Room sections"
+    <div className="mx-auto flex h-full min-h-[34rem] max-w-7xl flex-col gap-x-10 gap-y-4 px-4 pb-3 md:px-8 lg:flex-row">
+      <section
+        aria-label="Now playing in this room"
+        className="flex shrink-0 flex-col items-center lg:w-96"
       >
-        {(["songs", "chat"] as const).map((tab) => (
-          <button
-            key={tab}
-            role="tab"
-            aria-selected={activeTab === tab}
-            aria-controls={`room-panel-${tab}`}
-            onClick={() => setActiveTab(tab)}
-            className={`flex-1 rounded-full py-3 capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
-              activeTab === tab ? "bg-surface-hover" : ""
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+        <header className="flex w-full items-center justify-between gap-x-4">
+          <div>
+            <h1 className="font-wide text-2xl tracking-wider">
+              <span className="sr-only">Room </span>
+              {roomCode}
+            </h1>
+            <p role="status" className="text-sm text-muted">
+              {status === "open"
+                ? `${listeners.length || 1} listening`
+                : status === "connecting"
+                  ? "Connecting…"
+                  : "Not connected"}
+            </p>
+          </div>
+          <Button variant="secondary" onClick={invite}>
+            <LuLink size={18} aria-hidden="true" />
+            Invite
+          </Button>
+        </header>
 
-      {activeTab === "songs" && (
-        <div
-          id="room-panel-songs"
-          role="tabpanel"
-          className="flex min-h-0 flex-1 flex-col gap-y-4 overflow-y-auto"
+        <Rings
+          people={listeners.map(({ user_id, name }) => ({ id: user_id, name }))}
+          className="my-3 w-40 lg:my-5 lg:w-88"
         >
-          <label htmlFor="room-song-search" className="sr-only">
-            Search for songs
-          </label>
-          <Input
-            id="room-song-search"
-            type="search"
-            className="shrink-0"
-            placeholder="Search for songs"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <SearchContent songs={songs} artists={[]} query={searchQuery} />
+          {song && <Cover item={song} sizes="9rem" className="h-full rounded-full" />}
+        </Rings>
+
+        {isBlocked ? (
+          <Button onClick={() => setIsPlaying(true)}>Tap to listen along</Button>
+        ) : (
+          <p className="text-center">
+            {song ? (
+              <>
+                <span className="block font-bold">{song.title}</span>
+                <span className="text-muted">{song.author}</span>
+              </>
+            ) : (
+              <span className="text-muted">Pick a song and everyone hears it.</span>
+            )}
+          </p>
+        )}
+      </section>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-2 lg:gap-y-4">
+        <div
+          className="flex shrink-0 gap-x-1 rounded-full bg-raised p-1"
+          role="tablist"
+          aria-label="Room sections"
+        >
+          {(["songs", "chat"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              id={`room-tab-${tab}`}
+              aria-selected={activeTab === tab}
+              aria-controls={`room-panel-${tab}`}
+              onClick={() => setActiveTab(tab)}
+              className={`min-h-11 flex-1 rounded-full font-medium capitalize transition ${
+                activeTab === tab
+                  ? "bg-primary text-on-primary"
+                  : "text-muted hover:text-content"
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
-      )}
-      {activeTab === "chat" && (
-        <div id="room-panel-chat" role="tabpanel" className="min-h-0 flex-1">
-          <Chat messages={messages} sendChat={sendChat} />
+
+        <div
+          id={`room-panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`room-tab-${activeTab}`}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {activeTab === "songs" ? (
+            <>
+              <label htmlFor="room-song-search" className="sr-only">
+                Search for songs
+              </label>
+              <Input
+                id="room-song-search"
+                type="search"
+                className="shrink-0"
+                placeholder="Search for a song to play for everyone"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-2">
+                <TrackList songs={songs} />
+                {searchedFor && songs.length === 0 && (
+                  <p className="text-muted">No results for “{searchedFor}”.</p>
+                )}
+              </div>
+            </>
+          ) : (
+            <Chat messages={messages} sendChat={sendChat} />
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };

@@ -2,42 +2,42 @@
 
 import { useState } from "react";
 import * as RadixSlider from "@radix-ui/react-slider";
-import { AiFillStepBackward, AiFillStepForward } from "react-icons/ai";
 import {
-  BsPauseFill,
-  BsPlayFill,
-  BsRepeat,
-  BsRepeat1,
-  BsShuffle,
-} from "react-icons/bs";
-import { HiSpeakerWave, HiSpeakerXMark } from "react-icons/hi2";
+  LuPause,
+  LuPlay,
+  LuRepeat,
+  LuRepeat1,
+  LuShuffle,
+  LuSkipBack,
+  LuSkipForward,
+  LuVolume2,
+  LuVolumeX,
+} from "react-icons/lu";
 
+import IconButton from "./IconButton";
 import { usePlaybackClock } from "@/hooks/useAudio";
 import usePlayer from "@/hooks/usePlayer";
 import { seekBy } from "@/hooks/usePlayerShortcuts";
 import { formatTime } from "@/libs/helpers";
 
-const FOCUS =
-  "rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
-const ICON_BUTTON = `flex h-11 w-11 items-center justify-center transition ${FOCUS}`;
-const IDLE = "text-content-muted hover:text-white";
+/** A mode that is switched on: a filled spot, not only a colour change. */
+const ON = "bg-hover text-active hover:text-active";
 
 export const PlayPauseButton: React.FC<{ large?: boolean }> = ({ large }) => {
   const isPlaying = usePlayer((state) => state.isPlaying);
   const setIsPlaying = usePlayer((state) => state.setIsPlaying);
-  const Icon = isPlaying ? BsPauseFill : BsPlayFill;
 
   return (
-    <button
-      onClick={() => setIsPlaying(!isPlaying)}
-      aria-label={isPlaying ? "Pause" : "Play"}
+    <IconButton
+      icon={isPlaying ? LuPause : LuPlay}
+      label={isPlaying ? "Pause" : "Play"}
       title="Play/pause (Space)"
-      className={`flex shrink-0 items-center justify-center bg-white text-black transition hover:scale-105 ${FOCUS} ${
-        large ? "h-16 w-16" : "h-11 w-11"
+      size={large ? 30 : 22}
+      onClick={() => setIsPlaying(!isPlaying)}
+      className={`bg-sun text-on-sun hover:scale-105 hover:text-on-sun [&_svg]:fill-current ${
+        large ? "h-16 w-16" : ""
       }`}
-    >
-      <Icon size={large ? 40 : 28} aria-hidden="true" />
-    </button>
+    />
   );
 };
 
@@ -49,49 +49,48 @@ export const Transport: React.FC<{ large?: boolean }> = ({ large }) => {
   const playNext = usePlayer((state) => state.playNext);
   const playPrevious = usePlayer((state) => state.playPrevious);
 
-  const RepeatIcon = repeat === "one" ? BsRepeat1 : BsRepeat;
-  const modeSize = large ? 24 : 18;
-  const stepSize = large ? 36 : 26;
+  const modeSize = large ? 24 : 20;
+  const stepSize = large ? 32 : 24;
 
   return (
     <div
       className={`flex items-center ${large ? "w-full justify-between" : "gap-x-2"}`}
     >
-      <button
-        onClick={toggleShuffle}
-        aria-label="Shuffle"
+      <IconButton
+        icon={LuShuffle}
+        label="Shuffle"
         aria-pressed={isShuffled}
         title="Shuffle (S)"
-        className={`${ICON_BUTTON} ${isShuffled ? "text-accent" : IDLE}`}
-      >
-        <BsShuffle size={modeSize} aria-hidden="true" />
-      </button>
-      <button
-        onClick={playPrevious}
-        aria-label="Previous track"
+        size={modeSize}
+        onClick={toggleShuffle}
+        className={isShuffled ? ON : ""}
+      />
+      <IconButton
+        icon={LuSkipBack}
+        label="Previous track"
         title="Previous track (P)"
-        className={`${ICON_BUTTON} ${IDLE}`}
-      >
-        <AiFillStepBackward size={stepSize} aria-hidden="true" />
-      </button>
+        size={stepSize}
+        onClick={playPrevious}
+        className="[&_svg]:fill-current"
+      />
       <PlayPauseButton large={large} />
-      <button
+      <IconButton
+        icon={LuSkipForward}
+        label="Next track"
+        title="Next track (N)"
+        size={stepSize}
         // Explicit: advances even under repeat-one, so nobody is trapped.
         onClick={() => playNext(true)}
-        aria-label="Next track"
-        title="Next track (N)"
-        className={`${ICON_BUTTON} ${IDLE}`}
-      >
-        <AiFillStepForward size={stepSize} aria-hidden="true" />
-      </button>
-      <button
-        onClick={cycleRepeat}
-        aria-label={`Repeat: ${repeat}`}
+        className="[&_svg]:fill-current"
+      />
+      <IconButton
+        icon={repeat === "one" ? LuRepeat1 : LuRepeat}
+        label={`Repeat: ${repeat}`}
         title={`Repeat: ${repeat} (R)`}
-        className={`${ICON_BUTTON} ${repeat === "off" ? IDLE : "text-accent"}`}
-      >
-        <RepeatIcon size={modeSize} aria-hidden="true" />
-      </button>
+        size={modeSize}
+        onClick={cycleRepeat}
+        className={repeat === "off" ? "" : ON}
+      />
     </div>
   );
 };
@@ -104,15 +103,15 @@ interface TrackSliderProps extends RadixSlider.SliderProps {
 const TrackSlider: React.FC<TrackSliderProps> = ({ label, valueText, ...props }) => (
   <RadixSlider.Root
     {...props}
-    className="group relative flex h-5 w-full touch-none select-none items-center"
+    className="relative flex h-5 w-full touch-none select-none items-center"
   >
-    <RadixSlider.Track className="relative h-1 grow rounded-full bg-neutral-600">
-      <RadixSlider.Range className="absolute h-full rounded-full bg-white group-hover:bg-accent" />
+    <RadixSlider.Track className="relative h-1 grow rounded-full bg-line">
+      <RadixSlider.Range className="absolute h-full rounded-full bg-primary" />
     </RadixSlider.Track>
     <RadixSlider.Thumb
       aria-label={label}
       aria-valuetext={valueText}
-      className={`block h-3 w-3 bg-white ${FOCUS}`}
+      className="block h-3.5 w-3.5 rounded-full bg-primary"
     />
   </RadixSlider.Root>
 );
@@ -126,7 +125,7 @@ export const SeekBar: React.FC = () => {
   const shown = dragged ?? Math.min(position, duration);
 
   return (
-    <div className="flex w-full items-center gap-x-3 text-xs tabular-nums text-content-muted">
+    <div className="flex w-full items-center gap-x-3 text-xs tabular-nums text-muted">
       <span className="w-9 text-right">{formatTime(shown)}</span>
       <TrackSlider
         label="Seek"
@@ -154,9 +153,9 @@ export const SeekBar: React.FC = () => {
 export const ProgressLine: React.FC = () => {
   const { position, duration } = usePlaybackClock();
   return (
-    <div aria-hidden="true" className="h-0.5 w-full bg-surface-hover">
+    <div aria-hidden="true" className="h-0.5 w-full bg-line">
       <div
-        className="h-full bg-accent"
+        className="h-full bg-primary"
         style={{ width: `${duration > 0 ? (position / duration) * 100 : 0}%` }}
       />
     </div>
@@ -167,18 +166,15 @@ export const VolumeControl: React.FC = () => {
   const volume = usePlayer((state) => state.volume);
   const setVolume = usePlayer((state) => state.setVolume);
   const toggleMute = usePlayer((state) => state.toggleMute);
-  const Icon = volume === 0 ? HiSpeakerXMark : HiSpeakerWave;
 
   return (
     <div className="flex w-36 items-center gap-x-1">
-      <button
-        onClick={toggleMute}
-        aria-label={volume === 0 ? "Unmute" : "Mute"}
+      <IconButton
+        icon={volume === 0 ? LuVolumeX : LuVolume2}
+        label={volume === 0 ? "Unmute" : "Mute"}
         title="Mute (M)"
-        className={`${ICON_BUTTON} shrink-0 ${IDLE}`}
-      >
-        <Icon size={22} aria-hidden="true" />
-      </button>
+        onClick={toggleMute}
+      />
       <TrackSlider
         label="Volume"
         valueText={`${Math.round(volume * 100)}%`}
