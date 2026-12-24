@@ -37,7 +37,9 @@ export const metadata: Metadata = {
   description,
   applicationName: "Earshot",
   manifest: "/manifest.webmanifest",
-  openGraph: { siteName: "Earshot", type: "website", description },
+  // Pages supply their own title and description, also for link previews.
+  openGraph: { siteName: "Earshot", type: "website" },
+  alternates: { canonical: "./" },
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Earshot" },
 };
 

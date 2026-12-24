@@ -2,10 +2,10 @@ import { z } from "zod";
 
 import { GENRES } from "./genres";
 
-export const MAX_AUDIO_BYTES = 20 * 1024 * 1024; // 20 MB
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024; // 20 MB
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export const ALLOWED_AUDIO_TYPES = ["audio/mpeg", "audio/mp3"];
+const ALLOWED_AUDIO_TYPES = ["audio/mpeg", "audio/mp3"];
 export const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
   "image/png",
@@ -20,7 +20,7 @@ export const ALLOWED_IMAGE_TYPES = [
  * key. Keys are now slugified and prefixed with the owner's id so storage
  * policies can scope on the path.
  */
-export const slugify = (input: string): string =>
+const slugify = (input: string): string =>
   input
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")

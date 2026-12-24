@@ -15,7 +15,7 @@ let source: MediaStreamAudioSourceNode | undefined;
 let sourceTrack: MediaStreamTrack | undefined;
 let stream: MediaStream | undefined;
 
-export const canAnalyse = () =>
+const canAnalyse = () =>
   "captureStream" in HTMLMediaElement.prototype && "AudioContext" in window;
 
 /** The levels right now, from low to high pitch, or null when unavailable. */

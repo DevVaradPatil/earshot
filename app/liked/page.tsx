@@ -5,7 +5,7 @@ import Page from "@/components/Page";
 import SignedIn from "@/components/SignedIn";
 import TrackList, { PlayAll } from "@/components/TrackList";
 
-export const metadata: Metadata = { title: "Liked songs" };
+export const metadata: Metadata = { title: "Liked songs", robots: { index: false } };
 
 // The visitor's own likes, so never shared.
 export const revalidate = 0;

@@ -39,11 +39,6 @@ export interface Price {
   products?: Product;
 }
 
-export interface Customer {
-  id: string;
-  stripe_customer_id?: string;
-}
-
 /**
  * The users table has no first_name / last_name columns — those were declared
  * here and never existed in the schema, so the cast in useUser silently

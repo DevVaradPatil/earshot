@@ -35,6 +35,8 @@ const dbFailed = (
   error: { message: string; code?: string } | null,
   message = "Something went wrong. Please try again."
 ): ActionError => {
+  // The database's rate limit, written for the person to read.
+  if (error?.code === "PT429") return failed(error.message);
   logger.error(error?.message ?? "No row returned", { scope, code: error?.code });
   return failed(message);
 };

@@ -6,12 +6,7 @@ export interface LogContext {
   [key: string]: unknown;
 }
 
-/**
- * A reporter receives every warn/error. Wiring Sentry (or any other service)
- * means calling `setReporter` once at startup — see the note at the bottom of
- * this file. Nothing is installed by default, because an error reporter is a
- * third-party service and a DSN, which is the project owner's decision.
- */
+/** Receives every warning and error. instrumentation.ts sets it on the server. */
 export type Reporter = (
   level: LogLevel,
   message: string,
@@ -19,10 +14,12 @@ export type Reporter = (
   error?: unknown
 ) => void;
 
-let reporter: Reporter | null = null;
+// On globalThis because the server bundles instrumentation.ts separately, so a
+// variable here would exist twice.
+const shared = globalThis as { __reporter?: Reporter | null };
 
 export const setReporter = (next: Reporter | null) => {
-  reporter = next;
+  shared.__reporter = next;
 };
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -98,9 +95,9 @@ const write = (
     else if (level !== "debug") console.log(prefix, message, payload);
   }
 
-  if (reporter && (level === "warn" || level === "error")) {
+  if (shared.__reporter && (level === "warn" || level === "error")) {
     try {
-      reporter(level, message, context, error);
+      shared.__reporter(level, message, context, error);
     } catch {
       // A failing reporter must never take down the thing it is reporting on.
     }
@@ -115,25 +112,3 @@ export const logger = {
   error: (message: string, context: LogContext, error?: unknown) =>
     write("error", message, context, error),
 };
-
-/**
- * To send errors to Sentry:
- *
- *   npm i @sentry/nextjs && npx @sentry/wizard@latest -i nextjs
- *
- * then, once per runtime (e.g. in instrumentation.ts):
- *
- *   import * as Sentry from "@sentry/nextjs";
- *   import { setReporter } from "@/libs/logger";
- *
- *   setReporter((level, message, context, error) => {
- *     Sentry.captureException(error ?? new Error(message), {
- *       level: level === "warn" ? "warning" : "error",
- *       tags: { scope: context.scope },
- *       extra: redact(context),
- *     });
- *   });
- *
- * Needs a DSN, so it is left unwired here rather than adding a third-party
- * dependency and an account requirement on the project's behalf.
- */

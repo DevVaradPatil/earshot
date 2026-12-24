@@ -7,7 +7,7 @@ import { PlayAll } from "@/components/TrackList";
 import UploadButton from "./components/UploadButton";
 import UploadList from "./components/UploadList";
 
-export const metadata: Metadata = { title: "Your uploads" };
+export const metadata: Metadata = { title: "Your uploads", robots: { index: false } };
 
 // The visitor's own uploads, so never shared.
 export const revalidate = 0;

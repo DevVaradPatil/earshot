@@ -6,7 +6,10 @@ import Page from "@/components/Page";
 import { PlayAll } from "@/components/TrackList";
 import ExploreContent from "./components/ExploreContent";
 
-export const metadata: Metadata = { title: "Explore" };
+export const metadata: Metadata = {
+  title: "Explore",
+  description: "Every song on Earshot, free to play without an account.",
+};
 
 interface ExploreProps {
   searchParams: Promise<{ sort?: string; genre?: string }>;

@@ -1,8 +1,8 @@
 # Database migrations
 
-No migration tooling is wired up yet — these are written to be pasted into the
-Supabase SQL editor (Dashboard → SQL Editor) in filename order. Track what you
-have applied here as you go.
+Paste these into the Supabase SQL editor (Dashboard → SQL Editor) in filename
+order, and track here what is applied. `test/db/policies.test.ts` runs all of them
+against a Postgres inside the tests, so try a change there first.
 
 ## Apply order and status
 
@@ -21,7 +21,8 @@ have applied here as you go.
 | 11  | `20261223000011_advisor_fixes.sql`                  | ✅ **Applied** | Function lockdown and two indexes             |
 | 12  | `20261223000012_song_details.sql`                   | ✅ **Applied** | Song details, credits, an artist per new song |
 | 13  | `20261223000013_hidden_songs.sql`                   | ✅ **Applied** | Hides the 17 original commercial songs        |
-| 14  | `20261224000014_sharing_uploads_accounts.sql`       | ✅ Applied     | Run before the matching code is live          |
+| 14  | `20261224000014_sharing_uploads_accounts.sql`       | ✅ **Applied** | Run before the matching code is live          |
+| 15  | `20261224000015_rate_limits_and_retention.sql`      | ⏳ Not yet     | Limits spam, deletes room chat after a day    |
 
 ## Known gotchas
 
@@ -37,28 +38,3 @@ Migration 2 uses plain `CREATE INDEX` for this reason. At current table sizes
 (17 songs) the build is single-digit milliseconds, so the lock is irrelevant.
 If these tables ever get large, rebuild with `CONCURRENTLY` from `psql` or
 `supabase db push`, sending statements one at a time.
-
-**Migrations 1 and 3 are a pair.** Migration 1 enabled RLS on `messages` with
-a read policy and no insert policy, which was correct while the WebSocket
-server wrote chat with the service role key. That server has been deleted —
-the browser now inserts directly — so between migration 1 and migration 3
-**chat inserts fail**: no insert policy, and no `user_id` column to insert
-into. Apply 3 promptly.
-
-**Migration 3's check constraints are `NOT VALID` on purpose.** They apply to
-new rows only. Validating retroactively would abort the migration if any
-legacy chat row has an empty body or a non-conforming room code. Those rows
-age out within the hour; promote the constraints afterwards with
-`ALTER TABLE ... VALIDATE CONSTRAINT ...`.
-
-## Still outstanding
-
-`audit/inspect_schema.sql` has not been run in full. Queries 1–8 — RLS state,
-policy text, existing indexes, columns, constraints, triggers, storage bucket
-policies, row counts — are still needed to confirm the live schema matches
-what these migrations assume, and to regenerate `types_db.ts`, which is
-missing the `playlists` and `messages` tables entirely.
-
-Only query 9 (the null audit) has been run so far. It returned 17 songs and
-zero nulls in every column, which is what made migration 4 safe to write
-without a backfill step.
