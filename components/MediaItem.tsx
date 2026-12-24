@@ -18,7 +18,6 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick }) => {
   return (
     <button
       type="button"
-      aria-label={`Play ${data.title} by ${data.author}`}
       aria-current={isActive ? "true" : undefined}
       onClick={() => onClick(data.id)}
       className="flex w-full min-w-0 items-center gap-x-3 rounded-md p-2 text-left transition hover:bg-raised"
@@ -33,9 +32,13 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick }) => {
       </span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate font-medium ${isActive ? "text-active" : ""}`}>
+          <span className="sr-only">Play </span>
           {data.title}
         </span>
-        <span className="block truncate text-sm text-muted">{data.author}</span>
+        <span className="block truncate text-sm text-muted">
+          <span className="sr-only">by </span>
+          {data.author}
+        </span>
       </span>
       {data.duration_seconds && (
         <span className="shrink-0 text-sm text-muted tabular-nums">

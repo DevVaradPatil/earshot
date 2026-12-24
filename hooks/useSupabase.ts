@@ -23,7 +23,3 @@ export const useSessionContext = (): SupabaseContextValue => {
 
 export const useSupabaseClient = (): TypedSupabaseClient =>
   useSessionContext().supabaseClient;
-
-export const useSession = () => useSessionContext().session;
-
-export const useSupabaseUser = () => useSessionContext().session?.user ?? null;

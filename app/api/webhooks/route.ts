@@ -41,7 +41,8 @@ export async function POST(request: Request) {
   try {
     event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
   } catch (err) {
-    logger.error("Signature verification failed", { scope: "stripe-webhook" }, err);
+    // Anybody can post here, so this is no reason to wake someone up.
+    logger.warn("Signature verification failed", { scope: "stripe-webhook" }, err);
     return new NextResponse("Invalid signature", { status: 400 });
   }
 

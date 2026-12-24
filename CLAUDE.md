@@ -10,14 +10,19 @@ npm run build        # production build
 npm start            # serve the production build
 npm run lint         # eslint + jsx-a11y
 npm test             # vitest, including the database rules
+npm run test:e2e     # builds, then playwright against a pretend backend
 npm run typecheck    # tsc --noEmit
 npm run format       # prettier --write .
 npm run format:check # prettier --check . (CI gate)
 ```
 
 Everything runs on Vercel — there is no second host and no separate process to
-start. CI (`.github/workflows/ci.yml`) gates on typecheck, lint, format, build,
-and `npm audit --omit=dev --audit-level=high`.
+start. CI (`.github/workflows/ci.yml`) gates on typecheck, lint, format, tests,
+build, browser tests and `npm audit --omit=dev --audit-level=high`.
+
+`e2e/backend.mjs` is a pretend Supabase and music host, in memory. A test that needs
+another table or filter adds it there. `npm run test:e2e` leaves a build that points at
+it, so run `npm run build` before `npm start`.
 
 `test/db/policies.test.ts` runs every migration against an in-process Postgres
 and checks who can read and write what. Extend it with any policy change.
@@ -33,8 +38,8 @@ files, pass the output of `git ls-files` to prettier.
 ## Environment
 
 Env vars live in `.env`, which is gitignored. `.env.example` documents every
-key and which are server-only. See `IMPROVEMENT_PLAN.md` §3.0 for the history:
-`.env` was tracked and public for 604 days.
+key and which are server-only. `.env` was once tracked and public for 604 days, so
+never commit one.
 
 `next.config.js` derives the Supabase image hostname from
 `NEXT_PUBLIC_SUPABASE_URL` via `remotePatterns`, so pointing at a different
@@ -142,10 +147,24 @@ policies on `realtime.messages` and `messages` check it.
 - **`presence`** for the listener count.
 
 `messages` must stay in the `supabase_realtime` publication or chat silently
-stops arriving. Retention is a `pg_cron` job, not application code.
+stops arriving. A `pg_cron` job deletes chat after a day.
 
-`app/room/[id]/page.tsx` owns the channel and passes messages down to
+`app/room/[id]/components/Room.tsx` owns the channel and passes messages down to
 `Chat.tsx`, which is presentational.
+
+### Limits, errors and health
+
+The `limit_rate()` trigger limits how fast one person can write to a table, and also
+sets the time column, so nobody can backdate a row. It raises `PT429`, whose message is
+meant for the person. Give any new table the browser writes to such a trigger.
+
+Report problems with `logger.error`. On the server that also posts to Discord when
+`ALERT_WEBHOOK_URL` is set (`instrumentation.ts`, `libs/alerts.ts`); use `logger.warn`
+for what a stranger can cause. `/api/health` checks the database and the music host, and
+`vercel.json` calls it daily, which also keeps the free database from pausing.
+
+Pages that are personal or shared by link set `robots: { index: false }`. New public
+pages belong in `app/sitemap.ts`.
 
 ## Design
 
@@ -172,4 +191,3 @@ anything new.
 - `jsx-a11y/recommended` is on and its violations are errors: interactive things are `<button>`, icon-only controls carry `aria-label`, and the focus outline is global, so do not remove it.
 - Page components are server components that call `actions/*` and delegate to a `components/` child marked `"use client"` for interactivity.
 - User feedback is `react-hot-toast` throughout; Supabase errors are surfaced with `toast.error(error.message)` rather than thrown.
-- `src/components/` is empty and unused — components belong in the root-level `components/` directory.

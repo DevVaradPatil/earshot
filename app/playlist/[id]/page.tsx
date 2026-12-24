@@ -39,7 +39,12 @@ export const generateMetadata = async ({
   const result = await loadPlaylist((await params).id);
   if (!result) return { title: "Playlist not found" };
   const { name, desc } = result.playlist;
-  return { title: name, description: desc || `Listen to ${name} on Earshot.` };
+  return {
+    title: name,
+    description: desc || `Listen to ${name} on Earshot.`,
+    // Shared by link, not published.
+    robots: { index: false },
+  };
 };
 
 const PlaylistPage = async ({ params }: PlaylistPageProps) => {

@@ -64,8 +64,9 @@ const PlaylistModal = () => {
 
     toast.success(playlist ? "Playlist saved" : "Playlist created");
     onClose();
-    if (playlist) router.refresh();
-    else router.push(`/playlist/${result.id}`);
+    if (!playlist) router.push(`/playlist/${result.id}`);
+    // Also after moving to the new page, or the sidebar would not list it.
+    router.refresh();
   };
 
   return (

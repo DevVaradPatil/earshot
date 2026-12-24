@@ -266,6 +266,48 @@ describe("database access rules", () => {
     await expect(as(BOB, broadcast, "room:OTHER1")).rejects.toThrow(DENIED);
   });
 
+  it("stops one person from flooding a table, whatever dates they send", async () => {
+    const flood = (user: string, rows: number) =>
+      as(
+        user,
+        `insert into messages (room_code, user_id, content, created_at)
+         select 'ROOM02', '${user}', 'x', '2020-01-01' from generate_series(1, ${rows})`
+      );
+    for (const user of [ALICE, BOB]) {
+      await as(user, `insert into room_members values ('ROOM02', '${user}')`);
+    }
+    await db.exec("delete from messages");
+
+    await flood(ALICE, 30);
+    await expect(flood(ALICE, 1)).rejects.toMatchObject({ code: "PT429" });
+    await flood(BOB, 1);
+    await as(ALICE, "delete from messages");
+    expect(await count(ALICE, "messages")).toBe(31);
+
+    for (const [table, values, limit] of [
+      ["playlists (user_id, name)", `'${BOB}', 'p' || i`, 30],
+      ["play_events (user_id, song_id)", `'${BOB}', 1`, 120],
+      ["room_members (user_id, room_code)", `'${BOB}', 'R' || (10000 + i)`, 30],
+    ] as const) {
+      const add = `insert into ${table} select ${values} from generate_series(1, ${limit + 1}) i`;
+      await expect(as(BOB, add), table).rejects.toMatchObject({ code: "PT429" });
+    }
+  });
+
+  it("deletes room chat after a day, and only then", async () => {
+    await db.exec(`
+      delete from messages;
+      insert into messages (room_code, user_id, content)
+        values ('ROOM02', '${ALICE}', 'old'), ('ROOM02', '${ALICE}', 'new');
+      update messages set created_at = now() - interval '25 hours' where content = 'old';
+      select purge_old_messages();
+    `);
+    expect(await as(ALICE, "select content from messages")).toEqual([
+      { content: "new" },
+    ]);
+    await expect(as(ALICE, "select purge_old_messages()")).rejects.toThrow(DENIED);
+  });
+
   it("gives every new song an artist, and only one per name", async () => {
     const add = (title: string, author: string) =>
       db.query(

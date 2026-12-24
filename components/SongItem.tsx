@@ -23,7 +23,6 @@ const SongItem: React.FC<SongItemProps> = ({ data, onClick, eager }) => {
     <li>
       <button
         type="button"
-        aria-label={`Play ${data.title} by ${data.author}`}
         aria-current={isActive ? "true" : undefined}
         onClick={() => onClick(data.id)}
         className="group block w-full rounded-md text-left transition active:scale-97"
@@ -44,9 +43,13 @@ const SongItem: React.FC<SongItemProps> = ({ data, onClick, eager }) => {
         <span
           className={`mt-3 block truncate font-semibold ${isActive ? "text-active" : ""}`}
         >
+          <span className="sr-only">Play </span>
           {data.title}
         </span>
-        <span className="block truncate text-sm text-muted">{data.author}</span>
+        <span className="block truncate text-sm text-muted">
+          <span className="sr-only">by </span>
+          {data.author}
+        </span>
       </button>
     </li>
   );

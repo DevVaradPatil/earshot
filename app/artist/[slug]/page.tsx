@@ -22,7 +22,9 @@ export const generateMetadata = async ({
   params,
 }: ArtistPageProps): Promise<Metadata> => {
   const result = await loadArtist((await params).slug);
-  return { title: result?.artist.name ?? "Artist not found" };
+  if (!result) return { title: "Artist not found" };
+  const { name } = result.artist;
+  return { title: name, description: `Listen to ${name} on Earshot, free.` };
 };
 
 const ArtistPage = async ({ params }: ArtistPageProps) => {

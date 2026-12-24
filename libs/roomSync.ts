@@ -11,7 +11,7 @@ const MAX_QUEUE = 200;
 
 // Anyone in the room can send anything, so nothing is used unchecked.
 const songId = z.number().int().positive();
-export const roomStateSchema = z.object({
+const roomStateSchema = z.object({
   songId,
   isPlaying: z.boolean(),
   position: z.number().min(0).max(86_400),

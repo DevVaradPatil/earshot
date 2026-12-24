@@ -398,6 +398,12 @@ export interface Database {
         };
         Relationships: [
           {
+            foreignKeyName: "songs_artist_id_fkey";
+            columns: ["artist_id"];
+            referencedRelation: "artists";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "songs_user_id_fkey";
             columns: ["user_id"];
             referencedRelation: "users";

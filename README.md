@@ -1,202 +1,99 @@
-# Spotify 2.O
+# Earshot
 
-Spotify 2.O is a full-stack music streaming application built with Next.js. Users can discover and search songs, play audio, manage liked songs and playlists, upload music, subscribe to a premium plan, and join shared music rooms with synchronized playback and chat.
+Listen to music together. Start a room, share its code, and everyone in it hears the
+same song at the same time.
 
-> This repository is a personal project and is not affiliated with Spotify. The application requires external Supabase, Stripe, and WebSocket configuration before it can run as a complete service.
+**[Open the live site](https://spotify-2-o.vercel.app)**. Listening needs no account.
 
-## Features
+![The Earshot home page](docs/home.webp)
 
-- Email magic-link, Google, and GitHub authentication through Supabase Auth.
-- Home, explore, search, liked songs, library, and playlist views.
-- Global audio player with play, pause, seek, volume, next, previous, random, and repeat controls.
-- Song likes and user-created playlists with artwork and descriptions.
-- MP3 and cover-art uploads to Supabase Storage for premium users.
-- Stripe subscription checkout with a seven-day trial, promotion codes, and customer portal access.
-- Music rooms with room codes, shared song selection, and chat over WebSockets.
-- Responsive interface styled with Tailwind CSS and animated with Framer Motion.
+|             A room, in dark mode              |                 Full-screen player                  |
+| :-------------------------------------------: | :-------------------------------------------------: |
+| ![A room with five listeners](docs/room.webp) | ![The player with its visualiser](docs/player.webp) |
 
-## Technology
+## What it does
 
-- Next.js 13.5 with the App Router
-- React 18 and TypeScript
-- Supabase Auth, Postgres, and Storage
-- Stripe subscriptions and webhooks
-- WebSocket server using `ws`
-- Tailwind CSS, Radix UI, Framer Motion, Zustand, React Hook Form, and React Hot Toast
-- Vercel Analytics and Speed Insights
+- **Rooms** keep everyone on the same song and the same second. They have chat, emoji
+  reactions, and show who is listening.
+- **A music library** of 104 songs by 43 artists, all under Creative Commons licences,
+  each with its credit.
+- **A player** with a queue you can reorder, shuffle, repeat, keyboard shortcuts, lock
+  screen controls, and a visualiser that follows the sound.
+- **Your own collection:** likes, playlists you can share by link, followed artists, and
+  uploads.
+- **Premium**, a subscription through Stripe in test mode. It raises the upload limit
+  from 5 songs to 25.
+- It installs as an app, follows the light or dark setting of the device, and works with
+  a keyboard and a screen reader.
 
-## Routes
+## How it works
 
-| Route               | Purpose                                                                    |
-| ------------------- | -------------------------------------------------------------------------- |
-| `/`                 | Home page with recent songs, playlists, and shortcuts                      |
-| `/all`              | Browse all songs and sort by title or creation date                        |
-| `/search?title=...` | Search songs by title                                                      |
-| `/liked`            | View liked songs                                                           |
-| `/library`          | View songs uploaded by the current user                                    |
-| `/playlist/[id]`    | View and play a playlist                                                   |
-| `/account`          | View profile, providers, subscription status, checkout, and billing portal |
-| `/music-room`       | Create or enter a music-room code                                          |
-| `/room/[id]`        | Use synchronized playback and chat in a room                               |
-
-The application also exposes these server endpoints:
-
-- `GET /api/songs?title=...` searches songs by title.
-- `POST /api/create-checkout-session` creates a Stripe subscription checkout session.
-- `POST /api/create-portal-link` creates a Stripe customer portal link.
-- `POST /api/webhooks` receives Stripe product, price, checkout, and subscription events.
-
-## Prerequisites
-
-- Node.js 18 or later
-- npm
-- A Supabase project with Auth, database tables, and Storage configured
-- A Stripe account with at least one recurring price
-- A WebSocket service for music rooms
-
-## Configuration
-
-Create a `.env.local` file in the project root. Do not commit it.
-
-```env
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-
-# Stripe
-STRIPE_SECRET_KEY=sk_test_...
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-# Optional live-mode webhook secret. It takes precedence when set.
-STRIPE_WEBHOOK_SECRET_LIVE=whsec_...
-
-# Application URL
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-# Used as a fallback by Vercel deployments.
-NEXT_PUBLIC_VERCEL_URL=
+```mermaid
+flowchart LR
+  B[Browser] -->|pages and server actions| N[Next.js on Vercel]
+  B -->|songs and covers| C[Cloudflare Worker]
+  B <-->|rooms, chat, uploads| S[(Supabase)]
+  N -->|reads and writes as the visitor| S
+  N --> T[Stripe]
+  T -->|webhook| N
 ```
 
-The service-role key is server-only and must never be exposed to the browser. The public Supabase values and Stripe publishable key are intended for client-side use; secret keys must remain private.
+Everything runs on free plans, and there is no server to look after. Some decisions that
+follow from that:
 
-## Supabase Setup
+- **Rooms have no host and no server of their own.** Vercel cannot keep a socket server
+  running, so rooms use Supabase Realtime. Every change sends the complete playback
+  state, and a listener only jumps when they are more than 1.5 seconds off. The logic in
+  [`libs/roomSync.ts`](libs/roomSync.ts) knows nothing about the network, so its tests
+  run several listeners against each other.
+- **The database decides who may do what.** Row level security, upload limits and rate
+  limits are all in Postgres, because a browser can skip anything that is only in the
+  app. The tests run every migration in a real Postgres and try to break the rules.
+- **Audio plays outside React.** One `<audio>` element follows a small store, so the
+  music continues while pages change. The visualiser listens to a copy of the sound,
+  because iPhones stop audio that goes through Web Audio when the screen locks.
+- **Music is served by Cloudflare**, which charges nothing for traffic. Uploads stay in
+  Supabase, and they all stop before its free storage is full.
 
-The code expects these database tables and relationships:
+## Built with
 
-- `users`
-- `songs`
-- `liked_songs`
-- `playlists`
-- `subscriptions`
-- `products`
-- `prices`
-- `customers`
-- `messages` for room chat
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zustand, Motion, Supabase (Postgres,
+Auth, Storage, Realtime), Stripe, Cloudflare Workers and Vercel.
 
-The generated database types are kept in [`types_db.ts`](types_db.ts). This repository does not include migrations or seed data, so create the schema separately and configure Row Level Security policies appropriate for your deployment.
+## Run it
 
-Create two Storage buckets:
-
-- `songs` for uploaded MP3 files
-- `images` for cover art and playlist images
-
-The application reads public Storage URLs, so configure bucket visibility and Storage policies accordingly. Configure email, Google, and GitHub providers in Supabase Auth if those sign-in methods are required. Add the local and production callback URLs to each provider configuration.
-
-## Install and Run
-
-Install dependencies:
+You need Node.js 22 or newer. To try the app without any accounts, run the browser
+tests, which start it with a pretend backend:
 
 ```bash
 npm install
+npx playwright install chromium-headless-shell
+npm run test:e2e -- --ui
 ```
 
-Start the Next.js development server:
+To run it for real:
 
-```bash
-npm run dev
-```
+1. Copy `.env.example` to `.env.local` and fill it in. The file explains every value.
+2. Set up a Supabase project. The migrations in [`supabase/`](supabase/README.md) build
+   on the first tables of the app, which [`test/db/baseline.sql`](test/db/baseline.sql)
+   lists. Create two public storage buckets, `songs` and `images`.
+3. In Stripe, make a product with a monthly price, and a webhook to `/api/webhooks`.
+4. Run `npm run dev` and open [localhost:3000](http://localhost:3000).
 
-Open [http://localhost:3000](http://localhost:3000).
+## Checks
 
-For a production build:
+| Command                             | What it does                                            |
+| ----------------------------------- | ------------------------------------------------------- |
+| `npm test`                          | Unit tests, and the database rules in a real Postgres   |
+| `npm run test:e2e`                  | Main journeys and accessibility, on a desktop and phone |
+| `npm run typecheck`, `npm run lint` | Types, code problems and accessibility mistakes         |
+| `npm run build`                     | The production build                                    |
 
-```bash
-npm run build
-npm start
-```
+GitHub runs all of them for every pull request. Once a day, the live site checks its own
+database and music host.
 
-## Stripe Setup
+## Licence
 
-1. Create a recurring Stripe price.
-2. Configure the price and product records so they are available to the application.
-3. Set the Stripe keys in `.env.local`.
-4. Configure a Stripe webhook pointing to `/api/webhooks`.
-5. Subscribe the webhook to product, price, checkout, and subscription events handled in [`app/api/webhooks/route.ts`](app/api/webhooks/route.ts).
-
-Checkout creates a subscription with a seven-day trial and allows promotion codes. The webhook synchronizes Stripe products, prices, customers, and subscription status into Supabase.
-
-For local webhook testing, use the [Stripe CLI](https://stripe.com/docs/stripe-cli) to forward events to `http://localhost:3000/api/webhooks` and use the generated signing secret as `STRIPE_WEBHOOK_SECRET`.
-
-## Music Room WebSocket Service
-
-The room client currently connects to the external endpoint configured directly in [`app/room/[id]/page.tsx`](app/room/[id]/page.tsx) and [`app/room/[id]/components/Chat.tsx`](app/room/[id]/components/Chat.tsx):
-
-```text
-wss://spotify-backend-r813.onrender.com
-```
-
-The repository also contains [`server.js`](server.js), a standalone `ws` server that listens on port `8080`, persists chat messages in Supabase, broadcasts song selections, and removes messages older than one hour. Run it directly when using that server locally:
-
-```bash
-node server.js
-```
-
-The current `start:ws` script references `server.ts`, which is not present in the repository. Until that script is corrected, use `node server.js` directly or update the script to match the service you deploy. A normal Vercel serverless deployment should not be expected to host this long-running WebSocket process; deploy it to a persistent Node-compatible host and update the client endpoint for that host.
-
-## Project Structure
-
-```text
-app/             App Router pages, layouts, API routes, and route components
-actions/         Server-side data-access functions
-components/      Shared UI, player, modal, and upload components
-hooks/           Playback, authentication, upload, subscription, and room hooks
-libs/            Supabase admin, Stripe, URL, and helper integrations
-providers/       Supabase, user, modal, and toast providers
-public/          Static images and other public assets
-server.js        Standalone WebSocket server for music rooms
-types.ts         Application TypeScript types
-types_db.ts      Supabase database type definitions
-```
-
-Playback state is managed with Zustand in [`hooks/usePlayer.ts`](hooks/usePlayer.ts). Audio and artwork URLs are generated from Supabase Storage paths by [`hooks/useLoadSongUrl.ts`](hooks/useLoadSongUrl.ts) and [`hooks/useLoadImage.ts`](hooks/useLoadImage.ts). Authentication sessions are refreshed by [`middleware.ts`](middleware.ts).
-
-## NPM Scripts
-
-| Command            | Description                                                                       |
-| ------------------ | --------------------------------------------------------------------------------- |
-| `npm run dev`      | Start the Next.js development server                                              |
-| `npm run build`    | Create a production build                                                         |
-| `npm start`        | Start the production Next.js server                                               |
-| `npm run lint`     | Run Next.js linting                                                               |
-| `npm run start:ws` | Intended to start the WebSocket service; currently references missing `server.ts` |
-
-## Deployment Checklist
-
-- Add all required environment variables to the hosting platform.
-- Configure Supabase Auth providers, database tables, RLS policies, and Storage buckets.
-- Configure Stripe products, recurring prices, and the production webhook secret.
-- Set `NEXT_PUBLIC_SITE_URL` to the public application URL.
-- Deploy the WebSocket service separately and point the room client at its `wss://` endpoint.
-- Verify that Supabase Storage URLs, OAuth callbacks, checkout redirects, and Stripe webhooks work in production.
-
-## Current Limitations
-
-- No automated test suite or database migrations are included.
-- The WebSocket client and the included server are not wired through a shared environment variable.
-- Room playback synchronization and chat currently use separate client connection paths.
-- The `start:ws` npm script is out of sync with the checked-in server filename.
-- Some browse sections intentionally display a limited number of songs or playlists.
-
-## License
-
-No license file is currently included. Add a license before distributing or reusing the project publicly.
+The code is under the [MIT licence](LICENSE). The music is not part of it: every song
+keeps the licence of its artist, listed on the
+[credits page](https://spotify-2-o.vercel.app/credits).

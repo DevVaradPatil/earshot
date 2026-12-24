@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import IconButton from "@/components/IconButton";
 import Input from "@/components/Input";
+import toast from "react-hot-toast";
 import { LuSend } from "react-icons/lu";
 import { useUser } from "@/hooks/useUser";
 import { MAX_CHAT_LENGTH, type ChatMessage } from "@/hooks/useRoomChannel";
@@ -11,11 +12,7 @@ interface ChatProps {
   sendChat: (content: string) => Promise<boolean>;
 }
 
-/**
- * Chat is now a presentational component. History, delivery and persistence
- * all live in useRoomChannel via Supabase Realtime — this no longer opens a
- * socket or a Supabase client of its own.
- */
+/** Only shows the chat. Loading and sending live in hooks/useRoomChannel.ts. */
 const Chat: React.FC<ChatProps> = ({ messages, sendChat }) => {
   const { user } = useUser();
   const [message, setMessage] = useState("");
@@ -33,6 +30,7 @@ const Chat: React.FC<ChatProps> = ({ messages, sendChat }) => {
     setSending(true);
     const ok = await sendChat(trimmed);
     if (ok) setMessage("");
+    else toast.error("Not sent. Please wait a moment and try again.");
     setSending(false);
   };
 
@@ -52,7 +50,9 @@ const Chat: React.FC<ChatProps> = ({ messages, sendChat }) => {
         aria-label="Room chat messages"
       >
         {messages.length === 0 && (
-          <li className="m-auto text-muted">No messages yet. Say something.</li>
+          <li className="m-auto text-muted">
+            No messages yet. Say something. Messages disappear after a day.
+          </li>
         )}
         {messages.map((msg) => {
           const isMine = msg.user_id === user?.id;
