@@ -48,6 +48,23 @@ const tables = {
   playlists: [],
   playlist_songs: [],
   liked_songs: [],
+  products: [
+    {
+      id: "prod_pretend",
+      active: true,
+      name: "Earshot Premium",
+      "prices.active": true, // what the filter on the joined table asks for
+      prices: [
+        {
+          id: "price_pretend",
+          active: true,
+          currency: "usd",
+          unit_amount: 500,
+          interval: "month",
+        },
+      ],
+    },
+  ],
 };
 const join = {
   songs: (row) => tables.songs.find((song) => song.id === row.song_id),
@@ -82,6 +99,7 @@ const select = (table, query, user) => {
 
   for (const [key, value] of query) {
     if (["select", "order", "limit", "offset", "columns"].includes(key)) continue;
+    if (key.endsWith(".order")) continue;
     rows =
       key === "or"
         ? rows.filter((row) =>

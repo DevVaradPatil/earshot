@@ -109,6 +109,25 @@ test("a playlist stays private until its owner shares it", async ({
   await expect(guest.getByRole("button", { name: /edit/i })).toHaveCount(0);
 });
 
+test("subscribing leads to Stripe's checkout page", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const checkout = "https://checkout.stripe.com/c/pay/pretend";
+  await page.route("**/api/create-checkout-session", (route) => {
+    expect(route.request().postDataJSON().price.id).toBe("price_pretend");
+    return route.fulfill({ json: { url: checkout } });
+  });
+  await page.route(checkout, (route) => route.fulfill({ body: "Pay here" }));
+
+  await signIn(context, baseURL!);
+  await page.goto("/account");
+  await page.getByRole("button", { name: /premium|subscribe/i }).click();
+  await page.getByRole("button", { name: "Subscribe for $5 a month" }).click();
+  await expect(page).toHaveURL(checkout);
+});
+
 test("a room invitation asks a visitor to log in", async ({ page }) => {
   await page.goto("/room/k7qx2m");
   await expect(page).toHaveTitle("Room K7QX2M | Earshot");

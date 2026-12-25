@@ -34,12 +34,12 @@ const securityHeaders = [
       "default-src 'self'",
       // va.vercel-scripts.com serves @vercel/analytics and speed-insights.
       // React needs eval in development only.
-      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://js.stripe.com https://va.vercel-scripts.com`,
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://va.vercel-scripts.com`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "media-src 'self' blob: https:",
-      `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://api.stripe.com https://vitals.vercel-insights.com${isDev ? " ws:" : ""}`,
-      "frame-src https://js.stripe.com https://hooks.stripe.com",
+      `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://vitals.vercel-insights.com${isDev ? " ws:" : ""}`,
+      "frame-src 'none'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

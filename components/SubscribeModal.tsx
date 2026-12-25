@@ -7,7 +7,6 @@ import { useState } from "react";
 import { useUser } from "@/hooks/useUser";
 import toast from "react-hot-toast";
 import { postData } from "@/libs/helpers";
-import { getStripe } from "@/libs/stripeClientl";
 import useSubscribeModal from "@/hooks/useSubscribeModal";
 
 interface SubscribeModalProps {
@@ -54,12 +53,11 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
     }
 
     try {
-      const { sessionId } = await postData({
+      const { url } = await postData({
         url: "/api/create-checkout-session",
         data: { price },
       });
-      const stripe = await getStripe();
-      stripe?.redirectToCheckout({ sessionId });
+      window.location.assign(url);
     } catch (error) {
       toast.error((error as Error)?.message);
     } finally {
