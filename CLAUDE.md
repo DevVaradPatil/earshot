@@ -118,7 +118,7 @@ Listening needs no account.
 
 ### Stripe
 
-All Stripe↔Supabase syncing lives in `libs/supabaseAdmin.ts` (service-role client): product/price upserts, customer creation, and `manageSubscriptionStatusChange`. It is driven by `app/api/webhooks/route.ts`. The client side goes `libs/helpers.ts#postData` → `/api/create-checkout-session` → `libs/stripeClientl.ts` (filename typo is intentional/load-bearing for imports) → `redirectToCheckout`. Checkout is created with a 7-day trial and promotion codes enabled.
+All Stripe↔Supabase syncing lives in `libs/supabaseAdmin.ts` (service-role client): product/price upserts, customer creation, and `manageSubscriptionStatusChange`. It is driven by `app/api/webhooks/route.ts`. The client side goes `libs/helpers.ts#postData` → `/api/create-checkout-session` → the `url` it returns, which is Stripe's own checkout page. Nothing from Stripe loads in the browser. Checkout is created with a 7-day trial and promotion codes enabled.
 
 ### Music rooms — Supabase Realtime
 

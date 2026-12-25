@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       cancel_url: `${getURL()}`,
     });
 
-    return NextResponse.json({ sessionId: session.id });
+    return NextResponse.json({ url: session.url });
   } catch (err) {
     logger.error("Checkout session failed", { scope: "create-checkout-session" }, err);
     return new NextResponse("Internal Error", { status: 500 });
